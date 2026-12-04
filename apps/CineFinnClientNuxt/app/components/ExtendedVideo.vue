@@ -34,7 +34,8 @@
 							:style="{
 								'--intro-skip-start': segment.startms / videoData.duration,
 								'--intro-skip-end': segment.endms / videoData.duration,
-							}"></div>
+							}"
+						></div>
 
 						<template v-if="videoData.buffered">
 							<div
@@ -44,7 +45,8 @@
 								:style="{
 									'--buffer-start': videoData.buffered.start(i - 1) / videoData.duration,
 									'--buffer-end': videoData.buffered.end(i - 1) / videoData.duration,
-								}"></div>
+								}"
+							></div>
 						</template>
 
 						<img class="preview-img" />
@@ -67,17 +69,17 @@
 							<svg class="volume-high-icon" viewBox="0 0 24 24">
 								<path
 									fill="currentColor"
-									d="M14,3.23V5.29C16.89,6.15 19,8.83 19,12C19,15.17 16.89,17.84 14,18.7V20.77C18,19.86 21,16.28 21,12C21,7.72 18,4.14 14,3.23M16.5,12C16.5,10.23 15.5,8.71 14,7.97V16C15.5,15.29 16.5,13.76 16.5,12M3,9V15H7L12,20V4L7,9H3Z" />
+									d="M14,3.23V5.29C16.89,6.15 19,8.83 19,12C19,15.17 16.89,17.84 14,18.7V20.77C18,19.86 21,16.28 21,12C21,7.72 18,4.14 14,3.23M16.5,12C16.5,10.23 15.5,8.71 14,7.97V16C15.5,15.29 16.5,13.76 16.5,12M3,9V15H7L12,20V4L7,9H3Z"
+								/>
 							</svg>
 							<svg class="volume-low-icon" viewBox="0 0 24 24">
-								<path
-									fill="currentColor"
-									d="M5,9V15H9L14,20V4L9,9M18.5,12C18.5,10.23 17.5,8.71 16,7.97V16C17.5,15.29 18.5,13.76 18.5,12Z" />
+								<path fill="currentColor" d="M5,9V15H9L14,20V4L9,9M18.5,12C18.5,10.23 17.5,8.71 16,7.97V16C17.5,15.29 18.5,13.76 18.5,12Z" />
 							</svg>
 							<svg class="volume-muted-icon" viewBox="0 0 24 24">
 								<path
 									fill="currentColor"
-									d="M12,4L9.91,6.09L12,8.18M4.27,3L3,4.27L7.73,9H3V15H7L12,20V13.27L16.25,17.53C15.58,18.04 14.83,18.46 14,18.7V20.77C15.38,20.45 16.63,19.82 17.68,18.96L19.73,21L21,19.73L12,10.73M19,12C19,12.94 18.8,13.82 18.46,14.64L19.97,16.15C20.62,14.91 21,13.5 21,12C21,7.72 18,4.14 14,3.23V5.29C16.89,6.15 19,8.83 19,12M16.5,12C16.5,10.23 15.5,8.71 14,7.97V10.18L16.45,12.63C16.5,12.43 16.5,12.21 16.5,12Z" />
+									d="M12,4L9.91,6.09L12,8.18M4.27,3L3,4.27L7.73,9H3V15H7L12,20V13.27L16.25,17.53C15.58,18.04 14.83,18.46 14,18.7V20.77C15.38,20.45 16.63,19.82 17.68,18.96L19.73,21L21,19.73L12,10.73M19,12C19,12.94 18.8,13.82 18.46,14.64L19.97,16.15C20.62,14.91 21,13.5 21,12C21,7.72 18,4.14 14,3.23V5.29C16.89,6.15 19,8.83 19,12M16.5,12C16.5,10.23 15.5,8.71 14,7.97V10.18L16.45,12.63C16.5,12.43 16.5,12.21 16.5,12Z"
+								/>
 							</svg>
 						</button>
 						<input class="volume-slider" type="range" min="0" max="1" step="any" value="1" />
@@ -99,7 +101,8 @@
 								fill-rule="evenodd"
 								clip-rule="evenodd"
 								d="M0 18H2L2 0H0L0 18ZM17.7139 17.3827C18.7133 17.9977 20 17.2787 20 16.1052L20 1.8948C20 0.7213 18.7133 0.00230002 17.7139 0.6173L6.1679 7.7225C5.2161 8.3082 5.2161 9.6918 6.1679 10.2775L17.7139 17.3827ZM18 2.7896V15.2104L7.908 9L18 2.7896Z"
-								fill="currentColor" />
+								fill="currentColor"
+							/>
 						</svg>
 					</button>
 					<button title="Next Episode" @click="switchTo(1)">
@@ -108,7 +111,8 @@
 								fill-rule="evenodd"
 								clip-rule="evenodd"
 								d="M22 3H20V21H22V3ZM4.28615 3.61729C3.28674 3.00228 2 3.7213 2 4.89478V19.1052C2 20.2787 3.28674 20.9977 4.28615 20.3827L15.8321 13.2775C16.7839 12.6918 16.7839 11.3082 15.8321 10.7225L4.28615 3.61729ZM4 18.2104V5.78956L14.092 12L4 18.2104Z"
-								fill="currentColor"></path>
+								fill="currentColor"
+							></path>
 						</svg>
 					</button>
 					<button v-if="screenWidth >= 380" title="Toggle Video Speed" class="speed-btn wide-btn">1x</button>
@@ -116,14 +120,13 @@
 						<svg viewBox="0 0 24 24">
 							<path
 								fill="currentColor"
-								d="M21 3H3c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H3V5h18v14zm-10-7h9v6h-9z" />
+								d="M21 3H3c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H3V5h18v14zm-10-7h9v6h-9z"
+							/>
 						</svg>
 					</button>
 					<button v-if="screenWidth >= 450" title="Toggle Theatre Player" class="theater-btn">
 						<svg class="tall" viewBox="0 0 24 24">
-							<path
-								fill="currentColor"
-								d="M19 6H5c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 10H5V8h14v8z" />
+							<path fill="currentColor" d="M19 6H5c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 10H5V8h14v8z" />
 						</svg>
 						<svg class="wide" viewBox="0 0 24 24">
 							<path fill="currentColor" d="M19 7H5c-1.1 0-2 .9-2 2v6c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V9c0-1.1-.9-2-2-2zm0 8H5V9h14v6z" />
@@ -262,7 +265,7 @@ const cancelPendingRestore = () => {
 	if (!pendingRestore) return;
 	try {
 		pendingRestore.video.removeEventListener('loadeddata', pendingRestore.handler);
-	} catch { }
+	} catch {}
 	pendingRestore = null;
 };
 
@@ -457,6 +460,7 @@ const initializeVideoControls = () => {
 	const skipLeft = document.querySelector('.skip-left') as HTMLButtonElement;
 	const skipRight = document.querySelector('.skip-right') as HTMLButtonElement;
 
+	let previousSkipAnimationTimeout: NodeJS.Timeout;
 	// Skip function
 	skip = (duration: number, set = false, server = false) => {
 		umTrackEvent('video_skip', { duration, server });
@@ -488,7 +492,10 @@ const initializeVideoControls = () => {
 		video.currentTime = set ? duration : video.currentTime + duration;
 
 		if (doIconAnimation) {
-			setTimeout(() => {
+			if (previousSkipAnimationTimeout) {
+				clearTimeout(previousSkipAnimationTimeout);
+			}
+			previousSkipAnimationTimeout = setTimeout(() => {
 				videoContainer.classList.remove('skipping');
 			}, animationDuration - 100);
 		}
@@ -822,19 +829,29 @@ const initializeVideoControls = () => {
 		}, 10000);
 	};
 	const onError = () => {
-		console.log('Video Error');
-		umTrackEvent('video_error', { url: useRoute().fullPath, error: video.error });
+		console.log('Video Error', video, video.error);
+		umTrackEvent('video_error', { url: useRoute().fullPath, error: JSON.stringify(video.error) });
 
-		const errorCode = video.error?.code;
-		const desc =
-			(errorCode == null
-				? null
-				: {
-						1: 'Loading was aborted.',
-						2: 'A network error occurred — please check your connection.',
-						3: 'The video could not be decoded.',
-						4: 'The video source is not supported or missing.',
-					}[errorCode]) ?? 'Unknown playback error';
+		/**
+		 * Source: https://developer.mozilla.org/en-US/docs/Web/API/MediaError/code#media_error_code_constants
+		 */
+		const VIDEO_ERROR_REASONS = {
+			/**MEDIA_ERR_ABORTED */
+			1: 'Loading was aborted.',
+
+			/**MEDIA_ERR_NETWORK*/
+			2: 'A network error occurred — please check your connection.',
+
+			/**MEDIA_ERR_DECODE*/
+			3: 'The video could not be decoded.',
+
+			/**MEDIA_ERR_SRC_NOT_SUPPORTED*/
+			4: 'The video source is not supported or missing.',
+		};
+
+		const errorCode = video.error?.code as keyof typeof VIDEO_ERROR_REASONS | null;
+		const desc = (errorCode == null ? null : VIDEO_ERROR_REASONS[errorCode]) ?? 'Unknown playback error';
+		console.log('Video Error Description', errorCode, desc);
 
 		// Without this the player would be stuck: no <video> rebuild happens
 		// while the src attribute stays the same. Retry = reload the element
