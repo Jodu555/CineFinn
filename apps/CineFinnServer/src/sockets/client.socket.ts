@@ -23,7 +23,7 @@ async function authFunction(authHandshake: AuthHandshakeClient): Promise<LocalAu
     const { authToken: token, uniqueID } = authHandshake;
 
 
-    if (token === undefined || uniqueID === undefined) {
+    if (token === undefined || token === '' || uniqueID === undefined) {
         throw new Error('Auth-Token or UniqueID missing');
     }
 
