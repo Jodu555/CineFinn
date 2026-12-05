@@ -101,6 +101,14 @@ const httpServer = serve({
         },
     ];
 
+    const anime = new Aniworld('https://aniworld.to/anime/the-irregular-at-magic-high-school');
+
+    const informations = await anime.parseInformations();
+
+    if (!informations) return;
+
+    console.log(JSON.stringify(informations, null, 3))
+
     // await wait(1000 * 10);
     // const output = await compareForNewReleases(mockIndex, [], { aniworld: true, sto: true, zoro: false });
 
