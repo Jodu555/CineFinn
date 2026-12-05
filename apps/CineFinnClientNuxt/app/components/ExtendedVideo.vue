@@ -856,7 +856,7 @@ const initializeVideoControls = () => {
 		// Without this the player would be stuck: no <video> rebuild happens
 		// while the src attribute stays the same. Retry = reload the element
 		// and restore the last known position.
-		const retryTime = video.currentTime;
+		const retryTime = Math.max(1, video.currentTime - 15);
 		const retry = () => {
 			clearVideoError();
 			cancelPendingRestore();
