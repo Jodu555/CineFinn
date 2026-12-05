@@ -1,6 +1,5 @@
 export const useDeveloperMode = () => {
     const globalStore = useGlobalStore();
-    console.log(globalStore.developerMode);
 
     if (globalStore.developerMode == true) {
         return true;
