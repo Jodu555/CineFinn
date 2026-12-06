@@ -461,15 +461,29 @@ async function importTodos(oldDB: Database) {
     const oldTodos = await oldDB.get('todos').get({}) as { ID: number; content: string; }[];
     for (const oldDbTodo of oldTodos) {
         const oldTodo = JSON.parse(oldDbTodo.content) as OldTodo;
-        await todosTable.create({
-            ID: String(oldDbTodo.ID),
-            sortOrder: oldTodo.order,
-            name: oldTodo.name,
-            creator: oldTodo.creator,
-            categorie: oldTodo.categorie as any,
-            refs: oldTodo.references,
-        });
-        console.log(`=> Added Todo ${oldTodo.ID} => ${oldTodo.name}`);
+        const exists = await todosTable.getOne({ ID: String(oldDbTodo.ID) }) != null
+        if (exists) {
+            await todosTable.update({
+                ID: String(oldDbTodo.ID),
+            }, {
+                sortOrder: oldTodo.order,
+                name: oldTodo.name,
+                creator: oldTodo.creator,
+                categorie: oldTodo.categorie as any,
+                refs: oldTodo.references,
+            });
+
+        } else {
+            await todosTable.create({
+                ID: String(oldDbTodo.ID),
+                sortOrder: oldTodo.order,
+                name: oldTodo.name,
+                creator: oldTodo.creator,
+                categorie: oldTodo.categorie as any,
+                refs: oldTodo.references,
+            });
+            console.log(`=> Added Todo ${oldTodo.ID} => ${oldTodo.name}`);
+        }
     }
 
 }
