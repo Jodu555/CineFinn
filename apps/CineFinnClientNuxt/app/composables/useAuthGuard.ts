@@ -17,6 +17,7 @@ export type AuthGuardResult = 'authenticated' | 'anonymous' | 'redirect-onboardi
  * - middleware mayAuth lets the visitor stay anonymous but optionally auths it if a session is available (optional auth)
  */
 export const useAuthGuard = () => {
+    const nuxtApp = useNuxtApp();
     const authStore = useAuthStore();
     const indexStore = useIndexStore();
     const authCookie = useAuthCookie();
@@ -53,7 +54,7 @@ export const useAuthGuard = () => {
         }
 
         console.log('[auth-middleware] Loading series');
-        await indexStore.loadSeries();
+        await nuxtApp.runWithContext(() => indexStore.loadSeries())
         return 'authenticated';
     };
 

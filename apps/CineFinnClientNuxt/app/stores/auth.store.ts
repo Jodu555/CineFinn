@@ -48,6 +48,10 @@ export const useAuthStore = defineStore('auth', {
             useAuthCookie().value = this.authToken;
             await this.authenticate(true);
         },
+        /**
+         * @param redirectToSlash true if the successfull authentication should return to slash If true then needs to be run in nuxt context
+         * @throws If ran inside a server middleware, it would hit Error #E1001
+         */
         async authenticate(redirectToSlash = false) {
             try {
                 DEBUG && console.log('Authenticating user TRYING');
