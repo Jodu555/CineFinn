@@ -472,7 +472,7 @@ async function importTodos(oldDB: Database) {
                 categorie: oldTodo.categorie as any,
                 refs: oldTodo.references,
             });
-
+            console.log(`=> Updated Todo ${oldTodo.ID} => ${oldTodo.name}`);
         } else {
             await todosTable.create({
                 ID: String(oldDbTodo.ID),
