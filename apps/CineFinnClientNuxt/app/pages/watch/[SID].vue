@@ -515,7 +515,7 @@ watch(visibility, (newVisibility) => {
 	if (!video || !entity || video.currentTime === 0) return;
 
 	//If the recorded watchHistory already has the same time we do not send the time again
-	if(currentWatchHistorySegment.value && currentWatchHistorySegment.value.watchTime === video.currentTime) return;
+	if (currentWatchHistorySegment.value && currentWatchHistorySegment.value.watchTime === video.currentTime) return;
 
 	fetch(`${useAPIURL()}/watch/updateTime/${entity.UUID}/${video.currentTime}`, {
 		method: 'POST',
@@ -649,8 +649,10 @@ watchEffect(() => {
 	// When to this page is navigated directly and not already through the othert pages then navigator is undefined and this will throw an error
 	if (navigator == undefined || navigator == null) return;
 	if (!('mediaSession' in navigator)) return;
+	//Handles if the series already has a - in title to take the last one
+	const videoTitleSplit = videoTitle.value.split(' - ');
 	navigator.mediaSession.metadata = new MediaMetadata({
-		title: videoTitle.value.split(' - ')[1] || videoTitle.value,
+		title: videoTitleSplit[videoTitleSplit.length - 1] || videoTitle.value,
 		artist: series.value.infos.title || series.value.title,
 		artwork: [{ src: coverURL.value }],
 	});
