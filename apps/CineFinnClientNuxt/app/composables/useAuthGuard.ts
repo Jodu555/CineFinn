@@ -54,6 +54,7 @@ export const useAuthGuard = () => {
         }
 
         console.log('[auth-middleware] Loading series');
+        //See: https://nuxt.com/docs/4.x/api/composables/use-nuxt-app#runwithcontext
         await nuxtApp.runWithContext(() => indexStore.loadSeries())
         return 'authenticated';
     };
