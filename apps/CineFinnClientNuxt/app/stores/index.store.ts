@@ -1,6 +1,10 @@
 import type { WatchHistory } from '@cinefinn/types';
 import type { DetailedSeason, DetailedEpisode, WatchableEntity, DetailedSeries, DetailedMovie, FrontendSeries, Season } from '@cinefinn/types/models/media';
 
+/**
+ * The Time delta until a new index can be loaded
+ */
+const LOADING_INDEX_TIMEOUT = 15 * 60 * 1000;
 
 export const useIndexStore = defineStore('index', {
     state: () => ({
@@ -26,11 +30,12 @@ export const useIndexStore = defineStore('index', {
          * @param force By default the function checks wether the last fetch is over 15 minutes ago. Using this you can bypass this check
          */
         async loadSeries(force: boolean = false) {
+            console.log('loadingSeries CALLED', this.lastTimeSeriesFetched)
             if (this.lastTimeSeriesFetched == -1) {
                 //If first fetch then manually set the first load so that it forces a first load
-                this.lastTimeSeriesFetched = Date.now() - 15 * 60 * 1000;
+                this.lastTimeSeriesFetched = Date.now() - LOADING_INDEX_TIMEOUT;
             }
-            if (force == false && Date.now() - this.lastTimeSeriesFetched >= 15 * 60 * 1000) return;
+            if (force != false && Date.now() - this.lastTimeSeriesFetched >= LOADING_INDEX_TIMEOUT) return;
 
             this.loading = true;
             const { data, error } = await tryCatch<Promise<FrontendSeries[]>, Error>(() => $fetch<FrontendSeries[]>(`${useAPIURL()}/index`, {
