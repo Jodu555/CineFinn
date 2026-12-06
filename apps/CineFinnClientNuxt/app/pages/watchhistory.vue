@@ -158,7 +158,8 @@ type SeriesWatchSummary = {
 const router = useRouter();
 const indexStore = useIndexStore();
 
-await callOnce('loadSeries', () => indexStore.loadSeries(), { mode: 'navigation' });
+//TODO: This is probably not needed
+// await callOnce('loadSeries', () => indexStore.loadSeries(), { mode: 'navigation' });
 
 const showEntities = ref(false);
 

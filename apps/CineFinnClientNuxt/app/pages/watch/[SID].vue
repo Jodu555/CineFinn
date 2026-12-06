@@ -726,7 +726,7 @@ const videoKeepState = (interEpisodeUpdate: boolean = false, forcePlay: boolean 
 				const inter = setInterval(() => {
 					const interVideoElement = document.querySelector('video');
 					if (interVideoElement) {
-						console.log('interVideoElement', interVideoElement.readyState);
+						// console.log('interVideoElement', interVideoElement.readyState);
 						if (interVideoElement.readyState >= 3) {
 							if (!previouslyPaused || forcePlay) {
 								interVideoElement.play();

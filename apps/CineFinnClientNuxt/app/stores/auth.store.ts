@@ -75,7 +75,7 @@ export const useAuthStore = defineStore('auth', {
                 this.loggedIn = true;
 
                 if (redirectToSlash) {
-                    await useIndexStore().loadSeries();
+                    await useIndexStore().loadSeries(true);
                     const router = useRouter();
                     await router.push('/');
                 }

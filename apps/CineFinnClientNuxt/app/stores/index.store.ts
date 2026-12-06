@@ -6,6 +6,7 @@ export const useIndexStore = defineStore('index', {
     state: () => ({
         loading: false,
         series: shallowRef<FrontendSeries[]>([]),
+        lastTimeSeriesFetched: -1,
         detailedSerie: null as DetailedSeries | null,
         detailedSeasons: [] as DetailedSeason[],
         detailedMovies: [] as DetailedMovie[],
@@ -21,7 +22,16 @@ export const useIndexStore = defineStore('index', {
         },
     },
     actions: {
-        async loadSeries() {
+        /**
+         * @param force By default the function checks wether the last fetch is over 15 minutes ago. Using this you can bypass this check
+         */
+        async loadSeries(force: boolean = false) {
+            if (this.lastTimeSeriesFetched == -1) {
+                //If first fetch then manually set the first load so that it forces a first load
+                this.lastTimeSeriesFetched = Date.now() - 15 * 60 * 1000;
+            }
+            if (force == false && Date.now() - this.lastTimeSeriesFetched >= 15 * 60 * 1000) return;
+
             this.loading = true;
             const { data, error } = await tryCatch<Promise<FrontendSeries[]>, Error>(() => $fetch<FrontendSeries[]>(`${useAPIURL()}/index`, {
                 method: 'GET',
@@ -32,23 +42,10 @@ export const useIndexStore = defineStore('index', {
             if (error) {
                 this.loading = false;
             } else {
+                this.lastTimeSeriesFetched = Date.now();
                 this.series = data!;
                 this.loading = false;
             }
-            // const { data, status } = await useFetch<FrontendSeries[]>(`${useAPIURL()}/index`, {
-            //     key: 'index',
-            //     method: 'GET',
-            //     headers: {
-            //         'auth-token': useAuthStore().authToken,
-            //     },
-            // });
-            // if (status.value == 'success') {
-            //     this.series = data.value!;
-            //     this.loading = false;
-            // } else {
-            //     // alert('Error loading Series ' + status.value);
-
-            // }
         },
         async loadDetailedSeasonInfo(seriesID: string) {
             this.loading = true;
