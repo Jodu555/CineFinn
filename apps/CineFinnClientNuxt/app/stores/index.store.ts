@@ -30,7 +30,6 @@ export const useIndexStore = defineStore('index', {
          * @param force By default the function checks wether the last fetch is over 15 minutes ago. Using this you can bypass this check
          */
         async loadSeries(force: boolean = false) {
-            console.log('loadingSeries CALLED', this.lastTimeSeriesFetched)
             if (this.lastTimeSeriesFetched == -1) {
                 //If first fetch then manually set the first load so that it forces a first load
                 this.lastTimeSeriesFetched = Date.now() - LOADING_INDEX_TIMEOUT;
