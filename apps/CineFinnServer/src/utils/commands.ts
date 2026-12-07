@@ -73,7 +73,7 @@ function registerCommands() {
                 }
                 if (socket.data.auth.type == 'client') {
                     output.push(
-                        ` - ${socket.data.auth.type.toUpperCase()} => ${socket.data.auth.user?.username || ''} - ${socketStateMap.get(socket.id) || '-'} - ${socket.id}`
+                        ` - ${socket.data.auth.type.toUpperCase()} => ${socket.data.auth.user?.username || ''} - ${socketStateMap.get(socket.id) || '-'} - ${socket.id}(${socket.data.auth.uniqueID})`
                     );
                 }
                 if (socket.data.auth.type == 'scraper') {
