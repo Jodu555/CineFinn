@@ -31,7 +31,7 @@ const homeStore = useHomeStore();
 
 const externalSeriesReload = async (series: FrontendSeries[]) => {
 	await indexStore.reloadSeries(series);
-	await refreshNuxtData('recommendations');
+	// await refreshNuxtData('recommendations');
 	await refreshNuxtData();
 };
 
@@ -51,10 +51,10 @@ onBeforeUnmount(() => {
 	socket.off('franchisesUpdate', franchiseStore.updateFranchises);
 	socket.off('recommendationsAdd', homeStore.addRecommendations);
 
-	clearInterval(socketCheckInterval);
+	// clearInterval(socketCheckInterval);
 });
 
-let socketCheckInterval: ReturnType<typeof setInterval>;
+// let socketCheckInterval: ReturnType<typeof setInterval>;
 
 onMounted(() => {
 	socket.on('disconnect', onDisconnect);
@@ -82,18 +82,7 @@ onMounted(() => {
 		umTrackEvent('socket_connect_error', { error: err.message });
 	});
 
-	socketCheckInterval = setInterval(() => {
-		console.log('socketCheckInterval', { socketConnected: socket.connected, authStoreLoggedIn: authStore.loggedIn });
-		if (!socket.connected) {
-			console.log('socket not connected');
-			//Here notify the user that no connection could be established
-			if (authStore.loggedIn) {
-				umTrackEvent('socket_connect_error', { error: 'No connection could be established after 30 seconds, retrying...' });
-				socketConnect();
-				clearInterval(socketCheckInterval);
-			}
-		}
-	}, 1000 * 30);
+	// setupSocketReconnectionInterval();
 
 	//@ts-expect-error vueSocket is not defined but this is for debugging why the socket does not reconnect after disconnect
 	window.vueSocket = socket;
@@ -105,6 +94,24 @@ onMounted(() => {
 		onConnect();
 	}
 });
+
+// function setupSocketReconnectionInterval() {
+// 	if (socketCheckInterval != null) return;
+
+// 	socketCheckInterval = setInterval(() => {
+// 		console.log('socketCheckInterval', { socketConnected: socket.connected, authStoreLoggedIn: authStore.loggedIn });
+// 		if (!socket.connected) {
+// 			console.log('socket not connected');
+// 			//Here notify the user that no connection could be established
+// 			if (authStore.loggedIn) {
+// 				umTrackEvent('socket_connect_error', { error: 'No connection could be established after 30 seconds, retrying...' });
+// 				socketConnect();
+// 				clearInterval(socketCheckInterval);
+// 			}
+// 		}
+// 	}, 1000 * 30);
+// }
+
 const router = useRouter();
 function onConnect() {
 	connectError.value = '';
@@ -151,6 +158,8 @@ watch(
 function onDisconnect() {
 	isConnected.value = false;
 	transport.value = 'N/A';
-	socketConnect();
+	// socketConnect();
+
+	// setupSocketReconnectionInterval();
 }
 </script>

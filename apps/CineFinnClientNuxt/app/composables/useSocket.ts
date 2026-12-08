@@ -35,7 +35,7 @@ export default function useSocket(type: 'client' | 'rmvcEmitter' = 'client') {
         reconnectionAttempts: Infinity,
         reconnectionDelay: 1 * 1000,
         reconnectionDelayMax: 5 * 1000,
-        timeout: 10 * 1000,
+        timeout: 5 * 1000,
         autoConnect: false,
         auth: {
             type,
