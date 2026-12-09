@@ -8,12 +8,18 @@ export let socketUniqueID: ReturnType<typeof useState<string>>;
 
 
 export default function useSocket(type: 'client' | 'rmvcEmitter' = 'client') {
-    socketUniqueID = useState('socketUniqueID', () => {
-        return Math.random().toString(36).slice(2, 15);
-    });
+    if (socketUniqueID == null) {
+        socketUniqueID = useState('socketUniqueID', () => {
+            return Math.random().toString(36).slice(2, 15);
+        });
+    }
+
+    if (!import.meta.client) return null as any as Socket<ServerToClientEvents, ClientToServerEvents>;
+
     if (socket !== null) {
         return socket;
     }
+
     const authStore = useAuthStore();
     watch(() => authStore.authToken, async () => {
         if (socket === null) return;

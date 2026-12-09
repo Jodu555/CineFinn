@@ -560,6 +560,8 @@ const router = new Hono()
 
         const socketID = c.get('credentials').socketID;
 
+        console.log('recommendations ', socketID)
+
         await Promise.all(
             carouselRegistry.entries().map(async ([carouselKey, carousel]) => {
                 loggerInstances.recommendationTimings && console.time(carouselKey);
@@ -577,9 +579,16 @@ const router = new Hono()
                             resolve: async (socket) => {
                                 if (socket === undefined) {
                                     console.log('Socket not resolved for recommendation streaming, hit timeout: ', TIMEOUT, 'ms');
+                                    resolve();
                                     return;
                                 }
-                                socket.emit('recommendationsAdd', [await dataProm]);
+                                const carouselResponse = await dataProm;
+                                if (carouselResponse == null) {
+                                    resolve();
+                                    return;
+                                }
+                                const array = [carouselResponse];
+                                socket.emit('recommendationsAdd', array);
                                 resolve();
                             }
                         });

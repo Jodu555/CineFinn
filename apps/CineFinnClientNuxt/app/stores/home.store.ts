@@ -71,6 +71,9 @@ export const useHomeStore = defineStore('home', {
             this.recommendations = data;
         },
         async addRecommendations(items: CarouselResponseItem[]) {
+            if (items == undefined || items == null) return;
+            items = items.filter(x => Boolean(x));
+            if (items.length == 0) return
             this.recommendations = [...this.recommendations, ...items].sort((a, b) => a.order - b.order);
         }
     }

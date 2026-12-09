@@ -22,6 +22,9 @@ await authStore.authenticate();
 
 await globalStore.loadGlobals();
 
+// have this here to setup the socketUniqeID state
+useSocket();
+
 useHead({
 	bodyAttrs: {
 		'data-bs-theme': 'dark',
