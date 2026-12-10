@@ -1,7 +1,7 @@
 <template>
 	<div data-bs-theme="dark" class="landing-m-page">
 		<!-- FRANCHISE CAROUSEL -->
-		<div v-if="showFranchises" class="container mt-3 shadow-lg p-2 mb-3 mt-1 rounded franchise-container">
+		<div v-if="showFranchises || franchises.length > 0" class="container mt-3 shadow-lg p-2 mb-3 mt-1 rounded franchise-container">
 			<div class="franchise-carousel-wrapper">
 				<button class="franchise-nav-btn franchise-nav-prev" @click="slidePrev(franchiseCarouselRef)" aria-label="Previous">
 					<font-awesome-icon icon="fa-solid fa-chevron-left" size="lg" />
@@ -56,7 +56,7 @@
 					<Carousel
 						v-if="carousel.type === 'series'"
 						:ref="(el: any) => (carouselRefs[carousel.id] = el)"
-						v-bind="{ ...carouselConfig, wrapAround: carousel.additionalMeta?.wrapAround, autoplay: carousel.additionalMeta?.autoplay }"
+						v-bind="{ ...serieCarouselConfig, wrapAround: carousel.additionalMeta?.wrapAround, autoplay: carousel.additionalMeta?.autoplay }"
 					>
 						<Slide v-for="item in carousel.mappedItems" :key="item.UUID">
 							<div class="carousel-slide-wrapper">
@@ -77,17 +77,17 @@
 						:ref="(el: any) => (carouselRefs[carousel.id] = el)"
 						v-bind="{ ...episodeCarouselConfig, wrapAround: carousel.additionalMeta?.wrapAround, autoplay: carousel.additionalMeta?.autoplay }"
 					>
-						<Slide v-for="item in carousel.mappedItems" :key="item.id">
+						<Slide v-for="item in carousel.mappedItems" :key="item.UUID">
 							<div class="carousel-slide-wrapper episode-wrapper">
 								<NuxtLink
 									class="ep-card"
 									:to="`/watch/${item.seriesId}?${item.watchableUUID.startsWith('EP-') ? 'episode' : 'movie'}=${item.watchableUUID}`"
-									@mouseenter="hoveredEntities[item.id] = true"
-									@mouseleave="hoveredEntities[item.id] = false"
+									@mouseenter="hoveredEntities[item.UUID] = true"
+									@mouseleave="hoveredEntities[item.UUID] = false"
 								>
 									<div class="ep-thumb-wrap position-relative overflow-hidden rounded-3">
 										<img :src="item.thumbnail" class="ep-thumb" :alt="item.episodeTitle" loading="lazy" />
-										<div class="ep-play-layer" :class="{ visible: hoveredEntities[item.id] }">
+										<div class="ep-play-layer" :class="{ visible: hoveredEntities[item.UUID] }">
 											<div class="ep-play-circle">
 												<font-awesome-icon :icon="['fas', 'play']" />
 											</div>
@@ -112,20 +112,20 @@
 				</div>
 			</template>
 			<!-- Recommendations Loading state -->
-			<div v-else-if="recommendationsFetchState === 'pending'" class="content-row">
+			<div v-else-if="recommendationsFetchState === 'pending'" class="content-row d-flex justify-content-center">
 				<div class="row-header px-2">
 					<div class="row-title-group">
-						<font-awesome-icon :icon="['fas', 'spinner']" class="row-icon text-danger fa-spin" />
-						<span class="row-title">Laden...</span>
+						<font-awesome-icon :icon="['fas', 'spinner']" class="row-icon text-danger fa-spin" style="font-size: 1.88rem" />
+						<span class="row-title" style="font-size: 2rem">Laden...</span>
 					</div>
 				</div>
 			</div>
 			<!-- Recommendations Error state -->
-			<div v-else-if="recommendationsFetchState === 'error'" class="content-row">
+			<div v-else-if="recommendationsFetchState === 'error'" class="content-row d-flex justify-content-center">
 				<div class="row-header px-2">
 					<div class="row-title-group">
-						<font-awesome-icon :icon="['fas', 'exclamation-triangle']" class="row-icon text-danger" />
-						<span class="row-title">Fehler beim Laden der Empfehlungen</span>
+						<font-awesome-icon :icon="['fas', 'exclamation-triangle']" class="row-icon text-danger" style="font-size: 1.88rem" />
+						<span class="row-title" style="font-size: 2rem">Fehler beim Laden der Empfehlungen</span>
 					</div>
 				</div>
 			</div>
@@ -179,10 +179,6 @@ const franchises = computed(() => franchiseStore.franchises);
 const recommendations = computed(() => homeStore.recommendations);
 const recommendationsFetchState = computed(() => homeStore.recommendationsFetchState);
 
-const mapSeriesItem = (UUID: string): FrontendSeries | undefined => {
-	return indexStore.seriesById.get(UUID);
-};
-
 const mapEntityItem = (entity: WatchableEntity & timestamped & { additional: AdditionalEntityData }, watchTime: number): EpisodeItem => {
 	const seriesData = indexStore.seriesById.get(entity.serie_UUID);
 	const url = new URL(
@@ -190,7 +186,7 @@ const mapEntityItem = (entity: WatchableEntity & timestamped & { additional: Add
 	);
 	url.searchParams.append('auth-token', useAuthStore().authToken);
 	return {
-		id: entity.UUID,
+		UUID: entity.UUID,
 		watchableUUID: entity.watchable_UUID,
 		seriesId: entity.serie_UUID,
 		seriesTitle: seriesData?.title || '',
@@ -210,7 +206,7 @@ const carouselData = computed(() => {
 			if (carousel.type === 'series') {
 				return {
 					...carousel,
-					mappedItems: carousel.items.map((item) => mapSeriesItem(item.UUID)).filter(Boolean) as FrontendSeries[],
+					mappedItems: carousel.items.map((item) => indexStore.seriesById.get(item.UUID)).filter(Boolean) as FrontendSeries[],
 				};
 			} else {
 				return {
@@ -255,7 +251,7 @@ const onAddToPlaylist = (seriesUUID: string) => {
 };
 
 interface EpisodeItem {
-	id: string;
+	UUID: string;
 	watchableUUID: string;
 	seriesId: string;
 	seriesTitle: string;
@@ -277,7 +273,7 @@ const franchiseCarouselConfig = {
 	gap: 15,
 };
 
-const carouselConfig = {
+const serieCarouselConfig = {
 	itemsToShow: 1,
 	snapAlign: 'center',
 	pauseAutoplayOnHover: true,

@@ -578,7 +578,7 @@ const router = new Hono()
                             timeoutMs: TIMEOUT,
                             resolve: async (socket) => {
                                 if (socket === undefined) {
-                                    console.log('Socket not resolved for recommendation streaming, hit timeout: ', TIMEOUT, 'ms');
+                                    console.log('Socket not resolved for recommendation streaming, hit timeout: ', TIMEOUT, 'ms for socketID', socketID);
                                     resolve();
                                     return;
                                 }
