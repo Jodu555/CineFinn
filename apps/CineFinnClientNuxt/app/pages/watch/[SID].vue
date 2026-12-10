@@ -46,14 +46,14 @@
 						</p>
 						<div v-if="(hasSeasons || hasMovies) && !isDisabled" class="mb-4">
 							<div class="d-flex justify-content-center">
-								<ul class="nav nav-tabs mb-4" role="tablist">
+								<ul class="nav nav-tabs mb-4" role="tablist" :style="{ 'border-bottom': width < 346 ? 'none' : '' }">
 									<li v-if="hasSeasons" class="nav-item" role="presentation">
 										<button :class="['nav-link', { active: activeTab === 'seasons' }]" @click="activeTab = 'seasons'" type="button" role="tab">
 											<font-awesome-icon :icon="['fas', 'tv']" class="me-2 px-1" />
 											Seasons ({{ series.seasons?.length }})
 										</button>
 									</li>
-									<li v-if="hasMovies" class="nav-item" role="presentation">
+									<li v-if="hasMovies" class="nav-item" role="presentation" :class="{ 'mt-3': width < 346 }">
 										<button :class="['nav-link', { active: activeTab === 'movies' }]" @click="activeTab = 'movies'" type="button" role="tab">
 											<font-awesome-icon :icon="['fas', 'film']" class="me-2 px-1" />
 											Movies ({{ series.movies?.length }})
@@ -147,8 +147,8 @@
 													seasonUUID: currentDetailedSeasonData?.UUID,
 													seasonIdx: currentDetailedSeasonData?.season_IDX,
 													episodeCount: currentDetailedSeasonData?.episodes.length,
-													created_at: new Date(+currentDetailedSeasonData!.created_at!).toLocaleString('de'),
-													updated_at: new Date(+currentDetailedSeasonData!.updated_at!).toLocaleString('de'),
+													created_at: new Date(+(currentDetailedSeasonData?.created_at || 0)).toLocaleString('de'),
+													updated_at: new Date(+(currentDetailedSeasonData?.updated_at || 0)).toLocaleString('de'),
 												}
 											}}
 										</p>
@@ -435,6 +435,7 @@ import ExtendedVideo from '~/components/ExtendedVideo.vue';
 import SeriesInfo from '~/components/SID/SeriesInfo.vue';
 import EntityActionsInformation from '~/components/SID/EntityActionsInformation.vue';
 import EpisodeListViewCard from '~/components/SID/EpisodeListViewCard.vue';
+import { useWindowSize } from '@vueuse/core';
 
 const { decideSeriesImage } = useSeriesImage();
 
@@ -476,6 +477,8 @@ if (!series.value) {
 const coverURL = computed(() => {
 	return decideSeriesImage(series.value!, randomNumber.value);
 });
+
+const { width, height } = useWindowSize();
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
