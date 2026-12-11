@@ -42,7 +42,7 @@
 						<SeriesInfo :series="series" :coverURL="coverURL" />
 						<!-- Episodes/Movies Section -->
 						<p class="small mb-0 text-muted" v-if="authStore.loggedIn && authStore.user?.settings?.developerMode?.value">
-							{{ { activeTab, hasSeasons, hasMovies, viewMode } }}
+							{{ { activeTab, hasSeasons, hasMovies, viewMode, seasonLayout } }}
 						</p>
 						<div v-if="(hasSeasons || hasMovies) && !isDisabled" class="mb-4">
 							<div class="d-flex justify-content-center">
@@ -66,28 +66,56 @@
 								<!-- Seasons Tab -->
 								<div v-if="activeTab === 'seasons' && hasSeasons" class="tab-pane fade show active">
 									<div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4">
-										<!-- Change Season -->
-										<div class="d-flex flex-column flex-md-row align-items-start align-items-md-center gap-3">
+										<!-- Season picker style switch -->
+										<div class="d-flex align-items-center flex-wrap gap-2">
 											<h2 class="h5 mb-0">Episodes</h2>
-											<select v-model="selectedSeason" class="form-select" style="width: auto" aria-label="Change Seasons">
-												<option v-for="season in series.seasons" :key="season.UUID" :value="season.UUID">
-													Season {{ season.season_IDX }} ({{ Array.isArray(season.episodes) ? season.episodes.length : season.episodes }}
-													episodes)
-												</option>
-												<option
-													v-if="additionalList != undefined"
-													v-for="item in new Set(
-														additionalList
-															.map((e) => e.parsed.season)
-															.filter((x) => x != undefined && series!.seasons.find((s) => s.season_IDX == x) == undefined),
-													)"
-													class="border-danger text-danger-emphasis"
-													disabled
-													:value="item"
+											<span class="text-muted small d-none d-md-inline">Season picker</span>
+											<div class="btn-group season-layout-switch" role="group" aria-label="Season picker layout">
+												<button
+													type="button"
+													:class="['btn', seasonLayout === 'default' ? 'btn-primary' : 'btn-outline-secondary']"
+													@click="seasonLayout = 'default'"
+													title="Default season picker"
+													aria-label="Default season picker"
+													:aria-pressed="seasonLayout === 'default'"
 												>
-													Missing Season {{ item }} ({{ additionalList.map((e) => e.parsed.season).filter((x) => x == item).length }} episodes)
-												</option>
-											</select>
+													<font-awesome-icon :icon="['fas', 'chevron-right']" />
+													<!-- <span class="d-none d-lg-inline ms-1">Default</span> -->
+												</button>
+												<button
+													type="button"
+													:class="['btn', seasonLayout === 'pills' ? 'btn-primary' : 'btn-outline-secondary']"
+													@click="seasonLayout = 'pills'"
+													title="Pills season picker"
+													aria-label="Pills season picker"
+													:aria-pressed="seasonLayout === 'pills'"
+												>
+													<font-awesome-icon :icon="['fas', 'grip-lines']" />
+													<!-- <span class="d-none d-lg-inline ms-1">Pills</span> -->
+												</button>
+												<button
+													type="button"
+													:class="['btn', seasonLayout === 'cards' ? 'btn-primary' : 'btn-outline-secondary']"
+													@click="seasonLayout = 'cards'"
+													title="Cards season picker"
+													aria-label="Cards season picker"
+													:aria-pressed="seasonLayout === 'cards'"
+												>
+													<font-awesome-icon :icon="['fas', 'table-cells-large']" />
+													<!-- <span class="d-none d-lg-inline ms-1">Cards</span> -->
+												</button>
+												<button
+													type="button"
+													:class="['btn', seasonLayout === 'timeline' ? 'btn-primary' : 'btn-outline-secondary']"
+													@click="seasonLayout = 'timeline'"
+													title="Timeline season picker"
+													aria-label="Timeline season picker"
+													:aria-pressed="seasonLayout === 'timeline'"
+												>
+													<font-awesome-icon :icon="['fas', 'timeline']" />
+													<!-- <span class="d-none d-lg-inline ms-1">Timeline</span> -->
+												</button>
+											</div>
 										</div>
 										<!-- Change View Mode / Mark Season Dropdown -->
 										<div class="d-flex align-items-center gap-2 w-100 justify-content-center justify-content-sm-end">
@@ -139,6 +167,8 @@
 											</div>
 										</div>
 									</div>
+
+									<SeasonPicker v-model="selectedSeason" :seasons="series.seasons ?? []" :missing-seasons="missingSeasons" :layout="seasonLayout" />
 
 									<div v-if="useDeveloperMode()" class="text-muted small mb-0">
 										<p>
@@ -409,6 +439,7 @@
 				<pre v-if="useDeveloperMode()">
 				activeTab: {{ activeTab }}
 				viewMode: {{ viewMode }}
+				seasonLayout: {{ seasonLayout }}
 				showVideo: {{ showVideo }}
 				videoSrc: {{ videoSrc }}
 				selectedSeason: {{ selectedSeason }}
@@ -436,6 +467,7 @@ import SeriesInfo from '~/components/SID/SeriesInfo.vue';
 import EntityActionsInformation from '~/components/SID/EntityActionsInformation.vue';
 import EpisodeListViewCard from '~/components/SID/EpisodeListViewCard.vue';
 import { useWindowSize } from '@vueuse/core';
+import SeasonPicker from '~/components/SID/SeasonPicker.vue';
 
 const { decideSeriesImage } = useSeriesImage();
 
@@ -605,6 +637,28 @@ const viewMode = ref<'list' | 'compact'>(initialViewMode as 'list' | 'compact');
 watch(viewMode, (newValue) => {
 	useRouter().push({ query: { ...route.query, viewMode: newValue } });
 });
+
+// Client-side switch between the three season picker layouts. The selected
+// layout is mirrored into the URL so it survives refreshes and can be shared.
+const seasonLayouts = ['default', 'pills', 'cards', 'timeline'] as const;
+type SeasonPickerLayout = (typeof seasonLayouts)[number];
+
+const initialSeasonLayout: SeasonPickerLayout = seasonLayouts.find((layout) => layout === route.query.seasonLayout) ?? 'pills';
+
+const seasonLayout = ref<SeasonPickerLayout>(initialSeasonLayout);
+
+watch(seasonLayout, (newValue) => {
+	if (route.query.seasonLayout === newValue) return;
+	useRouter().replace({ query: { ...route.query, seasonLayout: newValue } });
+});
+
+watch(
+	() => route.query.seasonLayout,
+	(value) => {
+		const nextLayout = seasonLayouts.find((layout) => layout === value) ?? 'pills';
+		if (nextLayout !== seasonLayout.value) seasonLayout.value = nextLayout;
+	},
+);
 
 type Tab = 'seasons' | 'movies' | 'nothing';
 
@@ -1017,6 +1071,24 @@ const { data: additionalList, execute: loadCheckForUpdates } = useFetch<
 	onResponseError: (error) => {
 		return [];
 	},
+});
+
+const missingSeasons = computed(() => {
+	if (!additionalList.value || !series.value) return [];
+
+	const known = new Set((series.value.seasons ?? []).map((season) => season.season_IDX));
+	const grouped = new Map<number, number>();
+
+	for (const item of additionalList.value) {
+		const rawSeason = item.parsed.season;
+		if (rawSeason == null) continue;
+
+		const season = Number(rawSeason);
+		if (!Number.isFinite(season) || known.has(season)) continue;
+		grouped.set(season, (grouped.get(season) ?? 0) + 1);
+	}
+
+	return [...grouped.entries()].sort(([a], [b]) => a - b).map(([season, episodeCount]) => ({ season, episodeCount }));
 });
 
 const dynamicRelatedContent = computed(() => {
