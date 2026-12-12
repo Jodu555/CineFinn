@@ -1,7 +1,7 @@
 <template>
 	<div class="season-picker mb-4">
-		<!-- Default Select-->
-		<select v-if="layout === 'default'" v-model="selectedSeason" class="form-select" style="width: auto" aria-label="Change Seasons">
+		<!-- dropdown Select-->
+		<select v-if="layout === 'dropdown'" v-model="selectedSeason" class="form-select" style="width: auto" aria-label="Change Seasons">
 			<option v-for="season in seasons" :key="season.UUID" :value="season.UUID">
 				Season {{ season.season_IDX }} ({{ Array.isArray(season.episodes) ? season.episodes.length : season.episodes }}
 				episodes)
@@ -220,12 +220,14 @@ import type { Season } from '@cinefinn/types';
 import { averageWatchableEntitysRuntime } from '#imports';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 
-type SeasonLayout = 'default' | 'pills' | 'cards' | 'timeline';
+type SeasonLayout = 'dropdown' | 'pills' | 'cards' | 'timeline';
 
 const props = defineProps<{
 	seasons: Season[];
 	missingSeasons?: { season: number; episodeCount: number }[];
 	layout: SeasonLayout;
+	/** Optional progress map (season UUID -> percent) used by design previews. */
+	progressOverride?: Record<string, number>;
 }>();
 
 const selectedSeason = defineModel<string>({ required: true });
@@ -267,7 +269,7 @@ const progressBySeason = computed(() => {
 	return progress;
 });
 
-const seasonProgress = (season: Season) => progressBySeason.value.get(season.UUID) ?? 0;
+const seasonProgress = (season: Season) => props.progressOverride?.[season.UUID] ?? progressBySeason.value.get(season.UUID) ?? 0;
 
 const updateScrollState = () => {
 	const el = railElement.value;

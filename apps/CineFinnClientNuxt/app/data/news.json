@@ -1,0 +1,355 @@
+[
+	{
+		"id": "season-picker-designs",
+		"title": "Pick your season, your way",
+		"excerpt": "Four season picker layouts, progress at a glance and missing seasons made visible. CineFinn now lets you choose how you move through a show.",
+		"category": "feature",
+		"date": "2026-12-11",
+		"version": "2.2.5",
+		"readTime": 3,
+		"author": { "name": "Jodu", "role": "Maintainer", "initials": "JO" },
+		"highlights": [
+			"Four layouts: classic dropdown, pills rail, card grid and timeline stepper.",
+			"See watched progress for every season, including completed seasons at a glance.",
+			"Missing seasons are now visible and clearly marked instead of silently absent.",
+			"Switch layouts directly on a series page and preview them live in Settings."
+		],
+		"body": [
+			"Season navigation used to be one dropdown for everyone. The new season picker adapts to how you watch: a compact dropdown when you want it out of the way, a pill rail for quick swipes, a card grid for a visual overview, or a timeline that shows how far you have come through a show.",
+			"Every layout now understands progress. Seasons show how many episodes they contain, how much you have watched and which ones are complete. Seasons that exist on disk but have not been indexed yet show up as missing with an episode count, so you can tell the difference between \"not released\" and \"not imported yet.\"",
+			"The layout can be switched on the series page, and Settings now includes a live preview so you can try each style before committing. This is the first step toward making the picker a real preference; for now, the preview is the place to experiment."
+		]
+	},
+	{
+		"id": "playback-resilience",
+		"title": "Playback that forgives a bad connection",
+		"excerpt": "A retry that picks up where you left off, cleaner error messages and a media session that finally knows which season you are watching.",
+		"category": "fix",
+		"date": "2026-12-05",
+		"readTime": 3,
+		"author": { "name": "Jodu", "role": "Maintainer", "initials": "JO" },
+		"highlights": [
+			"Retrying after a playback error jumps back 15 seconds instead of starting over.",
+			"The OS media session now shows the correct season and episode number.",
+			"Fullscreen keeps the custom controls and seek bar available.",
+			"Watch-time updates are de-duplicated to avoid spamming the API."
+		],
+		"body": [
+			"Video playback is usually invisible when it works. When it does not, the difference between a small hiccup and a ruined evening is how the app recovers. This update focuses on that recovery path.",
+			"If the player hits a video error, pressing Retry now seeks back 15 seconds, or to the start for very short clips, so you do not miss the moment that caused the failure. Error messages are clearer, and the player falls back to the REST endpoint when the socket is not available, so progress still reaches the server.",
+			"We also fixed fullscreen so the container goes fullscreen rather than the bare video element, which keeps the custom controls and seek bar intact. And the media session now reports the correct season and episode number, so the lock screen and OS controls match what you are actually watching."
+		]
+	},
+	{
+		"id": "newsroom-launch",
+		"title": "CineFinn 2.2.5: a newsroom for everything new",
+		"excerpt": "Release notes, feature announcements and a public record of what changed, all in one place.",
+		"category": "feature",
+		"date": "2026-11-28",
+		"version": "2.2.5",
+		"readTime": 4,
+		"author": { "name": "Jodu", "role": "Maintainer", "initials": "JO" },
+		"highlights": [
+			"A public newsroom with release notes and feature announcements.",
+			"Filter by features, improvements, fixes and maintenance.",
+			"Read updates in a focused article view with highlights and author notes.",
+			"Status links keep service health one click away."
+		],
+		"body": [
+			"CineFinn has always been a living project, and until now the story of what changed lived in commits, changelogs and the occasional message. The newsroom is a permanent, public home for every meaningful update, from big features to the tiny fixes that are easy to miss.",
+			"The page is built for browsing: a featured latest release, category filters and a reader that keeps the focus on the update itself. Every post includes a short summary, the highlights that matter and a little context about why the change was made.",
+			"It is also a promise. Release notes will be written as features ship, not reconstructed months later, and the status page is linked right alongside them for the days when something is not working. Thanks for watching with us."
+		]
+	},
+	{
+		"id": "auth-hardening",
+		"title": "A stricter, smoother front door",
+		"excerpt": "Cleaner auth guards, better onboarding and a few quiet hardening steps that keep accounts and files safer.",
+		"category": "improvement",
+		"date": "2026-11-15",
+		"readTime": 3,
+		"author": { "name": "Jodu", "role": "Maintainer", "initials": "JO" },
+		"highlights": [
+			"Auth guards were rewritten around a single, stricter API.",
+			"Protected routes and onboarding flows are easier to reason about.",
+			"Inputs, filenames and presigned uploads are validated before they touch disk.",
+			"The auth token is no longer exposed where it should not be."
+		],
+		"body": [
+			"Authentication is one of those areas where \"it works\" is not good enough. This update rewrites the client-side guards around a smaller, stricter API so every protected page and onboarding step follows the same rules.",
+			"On the server side, the same review turned into hardening: request inputs are sanitized, preview-image uploads are validated against the series and watchable they claim to belong to, filenames are cleaned before they reach the filesystem, and the auth token is created from configuration instead of a hardcoded value.",
+			"None of this changes how you log in. It simply makes the front door harder to rattle and easier to maintain."
+		]
+	},
+	{
+		"id": "status-page-refresh",
+		"title": "A clearer window into system health",
+		"excerpt": "A dedicated status page for API, streaming and image delivery, linked directly from CineFinn.",
+		"category": "maintenance",
+		"date": "2026-11-06",
+		"readTime": 2,
+		"author": { "name": "Jodu", "role": "Maintainer", "initials": "JO" },
+		"highlights": [
+			"A public status page at status.cinema.jodu555.de.",
+			"API, streaming and image delivery are tracked separately.",
+			"The footer and newsroom link straight to it."
+		],
+		"body": [
+			"CineFinn depends on a handful of services working together. When one of them has a bad day, you should have a clear place to check before assuming the problem is on your end.",
+			"The new status site tracks the API, streaming and image delivery separately, so a slow poster does not look like a broken player. It is linked from the footer and from the newsroom, which keeps the path short when something feels off.",
+			"Nothing changes about how you watch. This is simply a clearer window into the parts that keep everything running."
+		]
+	},
+	{
+		"id": "file-pipeline-hardening",
+		"title": "Under the hood: files that move safely",
+		"excerpt": "A hardened transfer pipeline for moving media between subsystems, with progress, abort handling and fewer sharp edges.",
+		"category": "maintenance",
+		"date": "2026-10-24",
+		"version": "2.2.4",
+		"readTime": 3,
+		"author": { "name": "Jodu", "role": "Maintainer", "initials": "JO" },
+		"highlights": [
+			"Push and pull transfers now share a more defensive pipeline.",
+			"Moving items report progress over sockets and can be aborted safely.",
+			"Subsystem disk usage and per-subsystem series lists are visible in admin.",
+			"A misconfigured subsystem no longer wipes data by accident."
+		],
+		"body": [
+			"CineFinn stores media across subsystems, and moving a file between them is one of those operations that has to be boring. This release hardens the push and pull pipeline that handles those transfers.",
+			"Transfers now validate more of what they receive, clean up partial state when something fails and can be aborted instead of running to the end. The admin area shows disk usage and the series stored on each subsystem, and moving items report their progress over the existing socket connection.",
+			"The most important fix is the least visible: if a subsystem is misconfigured, CineFinn no longer treats that as permission to delete everything. It stops, logs the problem and leaves the files where they are."
+		]
+	},
+	{
+		"id": "watch-history-refresh",
+		"title": "A watch history that loads before you ask",
+		"excerpt": "Series and episode views, clearer progress and prefetching that makes going back to a show feel instant.",
+		"category": "improvement",
+		"date": "2026-08-25",
+		"version": "2.2.3",
+		"readTime": 2,
+		"author": { "name": "Jodu", "role": "Maintainer", "initials": "JO" },
+		"highlights": [
+			"Separate series and episode views with progress at a glance.",
+			"Series history is prefetched so returning to a show is faster.",
+			"Continue-watching queries do less repeated work on the server.",
+			"Empty states point new accounts back to the catalog."
+		],
+		"body": [
+			"Your watch history should feel like a quick glance back, not a spreadsheet. The history page now splits series and individual episodes into two clear views, each with the progress that matters.",
+			"The series view emphasizes how far through a show you are; the episode view stays focused on movies and episodes. To make the transition back to a series quicker, the client now prefetches history for series you are likely to open next.",
+			"Under the hood, the continue-watching query was rewritten to do less repeated work, which matters most for long histories. The result is a page that opens faster and a resume path that feels immediate."
+		]
+	},
+	{
+		"id": "calendar-launch",
+		"title": "A calendar for everything coming next",
+		"excerpt": "A month view of upcoming releases with language, watched and playlist filters, fed directly by the scraper.",
+		"category": "feature",
+		"date": "2026-07-18",
+		"version": "2.2.2",
+		"readTime": 3,
+		"author": { "name": "Jodu", "role": "Maintainer", "initials": "JO" },
+		"highlights": [
+			"A monthly calendar of upcoming episodes and releases.",
+			"Filter by language, watched status and playlist.",
+			"Compact mode for a faster overview on smaller screens.",
+			"Calendar data is fed by the scraper and mapped back to series."
+		],
+		"body": [
+			"Knowing what is coming next should not require checking five different pages. The calendar gathers upcoming releases into a single month view, with each event tied back to the series it belongs to.",
+			"Filters make it practical: show only the languages you watch, hide things you have already seen, or narrow the view to one of your playlists. A compact mode trades artwork for density when you just want the dates.",
+			"The data comes from the scraper's calendar events and is normalized on the server before it reaches the page. It is rolling out to admins first while the source coverage settles, but the shape is ready for everyone."
+		]
+	},
+	{
+		"id": "franchises-launch",
+		"title": "Franchises, finally in one place",
+		"excerpt": "Collections like Marvel and Star Wars now have a proper home with sub-franchises, a hero page and their own carousel.",
+		"category": "feature",
+		"date": "2026-04-20",
+		"version": "2.2.1",
+		"readTime": 3,
+		"author": { "name": "Jodu", "role": "Maintainer", "initials": "JO" },
+		"highlights": [
+			"Franchise pages with a hero, description and total title count.",
+			"Sticky sub-franchise navigation for large collections.",
+			"Franchises are stored in the database and editable from admin.",
+			"A franchise carousel on the home page."
+		],
+		"body": [
+			"Some stories are bigger than a single series. Franchises group related movies and series into a collection you can browse as a whole, with a hero page and a clear overview of what is inside.",
+			"Large collections get a sticky sub-franchise bar, so you can jump between Marvel, Spider-Man or whatever the collection contains without scrolling back to the top. The home page also gained a franchise carousel for the collections that deserve the spotlight.",
+			"Franchises are no longer hardcoded. They live in the database and can be created, edited and deleted from the admin area, which means adding the next universe is a content task rather than a deploy."
+		]
+	},
+	{
+		"id": "recommendations-launch",
+		"title": "Recommendations that actually know your watch history",
+		"excerpt": "Six carousel rows, personalized continue-watching and rewatch picks, and cards that stream in as they are ready.",
+		"category": "feature",
+		"date": "2026-03-13",
+		"version": "2.2.0",
+		"readTime": 4,
+		"author": { "name": "Jodu", "role": "Maintainer", "initials": "JO" },
+		"highlights": [
+			"Six curated rows: newly added, brand new, new episodes, rewatch, continue watching and marathon-worthy.",
+			"Personalized picks based on your watch history.",
+			"Carousels stream into the page over Socket.IO as they finish.",
+			"Shared rows are cached; personalized rows are computed per account."
+		],
+		"body": [
+			"The home page used to be a single list. It is now a set of carousels, each answering a different question: What is new? What just got an episode? What should I continue? What deserves a rewatch? What could keep me busy for a weekend?",
+			"The first three rows are shared and cached, so they load quickly for everyone. Continue-watching and rewatch rows are computed per account from watch history: continue-watching finds episodes you left between 20% and 80%, while rewatch surfaces series you have already completed.",
+			"The marathon row is for the truly committed: series with more than 90 episodes. Personalized carousels are streamed over the socket as soon as they are ready, so the page fills in progressively instead of waiting for the slowest query."
+		]
+	},
+	{
+		"id": "preview-images-launch",
+		"title": "Preview images, generated on demand",
+		"excerpt": "A dedicated preview-image service, a safer upload path and a seven-day image cache that makes artwork appear sooner.",
+		"category": "feature",
+		"date": "2026-02-17",
+		"version": "2.1.2",
+		"readTime": 3,
+		"author": { "name": "Jodu", "role": "Maintainer", "initials": "JO" },
+		"highlights": [
+			"A dedicated Preview Image Generator app.",
+			"Presigned uploads validated against the series and episode they belong to.",
+			"Image proxy with HTTPS rewriting and a seven-day cache.",
+			"Faster first paint on image-heavy pages."
+		],
+		"body": [
+			"Preview thumbnails are one of the small things that make browsing feel finished. The new Preview Image Generator takes that work out of the main server and turns it into its own service, with a clear boundary between generating images and serving them.",
+			"Uploads now go through a presigned flow that checks the series, watchable and entity before anything is written to disk. Filenames are sanitized, extensions are restricted, and the server can reject an upload that does not belong where it claims to.",
+			"On the delivery side, images are proxied with HTTPS and cached for seven days, which means fewer repeat requests and a quicker first paint on pages with a lot of artwork. If everything goes well, you will only notice that covers show up sooner."
+		]
+	},
+	{
+		"id": "remote-control",
+		"title": "Remote control, without the remote",
+		"excerpt": "Pair a phone or tablet with the player using a single Remote Control ID and keep playback within reach.",
+		"category": "feature",
+		"date": "2026-02-11",
+		"version": "2.1.1",
+		"readTime": 3,
+		"author": { "name": "Jodu", "role": "Maintainer", "initials": "JO" },
+		"highlights": [
+			"Connect a second device with a Remote Control ID.",
+			"Play, pause, seek, change volume and switch episodes.",
+			"Reconnects automatically when you return to the tab.",
+			"No account setup needed on the controlling device."
+		],
+		"body": [
+			"The Remote Video Control page began as a small experiment: a way to control playback when the keyboard was out of reach. It now covers the controls you actually use while watching.",
+			"Open the RMVC modal in the player, copy the ID, and enter it on another device. From there you can play or pause, skip forward and back, adjust volume, and move to the previous or next episode. The controlling device only needs the ID, not a signed-in session.",
+			"If you switch tabs or the connection drops, the page reconnects when you come back and re-syncs the playing state. It is one of those features that should disappear into the background, which is exactly the point."
+		]
+	},
+	{
+		"id": "admin-console",
+		"title": "The admin console: less SSH, more cinema",
+		"excerpt": "Config editing, email logs, job overviews, cache inspection and account tools, all in one place.",
+		"category": "feature",
+		"date": "2026-01-03",
+		"version": "2.1.0",
+		"readTime": 3,
+		"author": { "name": "Jodu", "role": "Maintainer", "initials": "JO" },
+		"highlights": [
+			"Edit configuration values from a dedicated admin page.",
+			"Inspect emails, verification tokens and delivery state.",
+			"View system jobs and their logs without digging through the server.",
+			"Inspect cache keys and clear them on demand."
+		],
+		"body": [
+			"Running a personal streaming platform involves a surprising number of small operational tasks. The admin area has grown into a proper console so those tasks do not always end in an SSH session.",
+			"Configuration can be edited from the browser, with the same values the server reads at startup. The email view shows what was sent and what failed, which is invaluable when a verification code does not arrive. Jobs and their logs are visible in one place, and the cache page shows what is stored so a stale entry can be cleared without a restart.",
+			"It is not a public-facing feature, but it keeps the lights on. The less time spent on maintenance, the more time there is for the parts you actually watch."
+		]
+	},
+	{
+		"id": "playlist-launch",
+		"title": "Your library, arranged your way",
+		"excerpt": "Create playlists, add series from anywhere and keep your place when you watch through a list.",
+		"category": "feature",
+		"date": "2025-12-18",
+		"version": "2.0.3",
+		"readTime": 3,
+		"author": { "name": "Jodu", "role": "Maintainer", "initials": "JO" },
+		"highlights": [
+			"Create, rename and delete playlists.",
+			"Add series from the home page, list page or a series page.",
+			"Playlist-aware watch pages show where you are in the list.",
+			"Playlist items open with the right context and next-episode flow."
+		],
+		"body": [
+			"A library is more useful when you can shape it. Playlists let you group series around a mood, a marathon or a queue you are working through, without changing the underlying catalog.",
+			"The add dialog is available wherever you find something worth keeping, and the playlist page shows each list with its items and a clear path back to the catalog when it is empty. Names and descriptions are editable, and deleting a list is a deliberate action rather than a stray click.",
+			"When you open a series from a playlist, the player knows where you came from. The current item is marked in the sidebar, and the next-episode flow keeps the playlist context instead of dropping you back into the void."
+		]
+	},
+	{
+		"id": "settings-system",
+		"title": "Settings that stick",
+		"excerpt": "Per-account preferences, instant updates and a reset button that actually resets.",
+		"category": "feature",
+		"date": "2025-12-04",
+		"version": "2.0.2",
+		"readTime": 2,
+		"author": { "name": "Jodu", "role": "Maintainer", "initials": "JO" },
+		"highlights": [
+			"Per-account settings stored with your profile.",
+			"Changes apply instantly through the existing socket connection.",
+			"Reset to defaults in one click.",
+			"A developer mode for the information you do not usually need."
+		],
+		"body": [
+			"Not every preference belongs in a config file. The settings drawer gives each account its own place for the options that change how CineFinn feels, from playback details to the information shown around the app.",
+			"Changes are sent over the socket connection and applied without a reload, so flipping a setting does not interrupt what you are doing. If you go too far, a reset button returns everything to the defaults.",
+			"Developer mode is in there too, for the times when seeing raw state is more useful than a polished label. It is off by default, as all good debugging tools should be."
+		]
+	},
+	{
+		"id": "job-system",
+		"title": "Jobs you can watch happen",
+		"excerpt": "Crawling, update checks and image generation now report their progress live, line by line.",
+		"category": "feature",
+		"date": "2025-11-20",
+		"version": "2.0.1",
+		"readTime": 3,
+		"author": { "name": "Jodu", "role": "Maintainer", "initials": "JO" },
+		"highlights": [
+			"A job registry for crawling, update checks and preview generation.",
+			"Live log lines stream to the client over Socket.IO.",
+			"Timings are stored with each job for later inspection.",
+			"Failures are captured instead of disappearing into the console."
+		],
+		"body": [
+			"CineFinn does a lot of work in the background: crawling sources, checking for new episodes, generating images and keeping the index fresh. The job system gives that work a name, a state and a log.",
+			"Jobs are registered by type and can be started from the admin side. As they run, log lines are streamed over the existing Socket.IO connection, so the UI updates while the job is still working instead of showing a spinner and hoping.",
+			"Each run stores its timing and outcome, which makes slow jobs visible and failures easier to trace. It is infrastructure, but it is the kind of infrastructure that makes every later feature easier to debug."
+		]
+	},
+	{
+		"id": "v2-announcement",
+		"title": "CineFinn v2 is here: a new foundation for movie night",
+		"excerpt": "A complete rewrite of the server, client and data model, built as a TypeScript monorepo and ready to grow.",
+		"category": "feature",
+		"date": "2025-10-11",
+		"version": "2.0.0",
+		"readTime": 4,
+		"author": { "name": "Jodu", "role": "Maintainer", "initials": "JO" },
+		"highlights": [
+			"A new Nuxt frontend and Hono backend, written from scratch.",
+			"A fresh database model built around series, seasons, episodes, movies and watchable entities.",
+			"A shared TypeScript monorepo for types, configuration and utilities.",
+			"The MVP covers auth, browsing, watching, indexing and background jobs."
+		],
+		"body": [
+			"CineFinn v1 served its purpose, but it had accumulated a decade of assumptions in a fraction of the time. v2 is a clean start: a new Nuxt client, a new Hono server and a data model designed around how the library actually works.",
+			"The rewrite is organized as a monorepo. Shared types, configuration and utilities live in packages, while the server, scraper, subsystem and preview-image generator each have a clear job. That separation is already paying off in the parts that are easiest to test and hardest to break.",
+			"This first release is an MVP by design. Authentication, the home page, search, series pages, video playback, indexing and the job system are in place; the features that made v1 feel complete will return one by one, built on a foundation that can carry them. Thanks for being here at the start."
+		]
+	}
+]

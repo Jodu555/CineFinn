@@ -73,14 +73,13 @@
 											<div class="btn-group season-layout-switch" role="group" aria-label="Season picker layout">
 												<button
 													type="button"
-													:class="['btn', seasonLayout === 'default' ? 'btn-primary' : 'btn-outline-secondary']"
-													@click="seasonLayout = 'default'"
-													title="Default season picker"
-													aria-label="Default season picker"
-													:aria-pressed="seasonLayout === 'default'"
+													:class="['btn', seasonLayout === 'dropdown' ? 'btn-primary' : 'btn-outline-secondary']"
+													@click="seasonLayout = 'dropdown'"
+													title="Dropdown season picker"
+													aria-label="Dropdown season picker"
+													:aria-pressed="seasonLayout === 'dropdown'"
 												>
 													<font-awesome-icon :icon="['fas', 'chevron-right']" />
-													<!-- <span class="d-none d-lg-inline ms-1">Default</span> -->
 												</button>
 												<button
 													type="button"
@@ -640,7 +639,7 @@ watch(viewMode, (newValue) => {
 
 // Client-side switch between the three season picker layouts. The selected
 // layout is mirrored into the URL so it survives refreshes and can be shared.
-const seasonLayouts = ['default', 'pills', 'cards', 'timeline'] as const;
+const seasonLayouts = ['dropdown', 'pills', 'cards', 'timeline'] as const;
 type SeasonPickerLayout = (typeof seasonLayouts)[number];
 
 const initialSeasonLayout: SeasonPickerLayout = seasonLayouts.find((layout) => layout === route.query.seasonLayout) ?? 'pills';

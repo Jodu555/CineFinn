@@ -31,6 +31,9 @@
 					<li class="nav-item">
 						<NuxtLink class="nav-link" exact-active-class="active" to="/">Home</NuxtLink>
 					</li>
+					<li class="nav-item">
+						<NuxtLink class="nav-link" exact-active-class="active" to="/news">News</NuxtLink>
+					</li>
 					<li v-if="authStore.loggedIn" class="nav-item">
 						<NuxtLink class="nav-link" exact-active-class="active" to="/list">List</NuxtLink>
 					</li>
