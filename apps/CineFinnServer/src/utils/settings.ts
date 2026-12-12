@@ -1,4 +1,4 @@
-import type { SettingsObject } from "@cinefinn/types/models/user";
+import { seasonLayouts, type SettingsObject } from "@cinefinn/types/models/user";
 
 const langsOptions = ['GerDub', 'GerSub', 'EngDub', 'EngSub', 'JapDub', 'EngSubK', 'GerSubK', 'GerSubC', 'EngSubC'];
 
@@ -11,6 +11,7 @@ const defaultSettings: SettingsObject = {
     skipSegments: { title: 'Skip Segments?', type: 'checkbox', value: false },
     enableBetaFeatures: { title: 'Enable Beta Features?', type: 'checkbox', value: false },
     volume: { type: 'hide', value: 1 },
+    seasonPicker: { type: 'hide', value: 'timeline', options: seasonLayouts }
 };
 
 // function compareSettings(settings: SettingsObject) {

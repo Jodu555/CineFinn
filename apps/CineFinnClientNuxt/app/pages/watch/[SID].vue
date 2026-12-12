@@ -65,57 +65,8 @@
 							<div class="tab-content">
 								<!-- Seasons Tab -->
 								<div v-if="activeTab === 'seasons' && hasSeasons" class="tab-pane fade show active">
+									<!-- Season Tab Options (Change View, Season Pick, Mark watched / unwatched) -->
 									<div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4">
-										<!-- Season picker style switch -->
-										<div class="d-flex align-items-center flex-wrap gap-2">
-											<h2 class="h5 mb-0">Episodes</h2>
-											<span class="text-muted small d-none d-md-inline">Season picker</span>
-											<div class="btn-group season-layout-switch" role="group" aria-label="Season picker layout">
-												<button
-													type="button"
-													:class="['btn', seasonLayout === 'dropdown' ? 'btn-primary' : 'btn-outline-secondary']"
-													@click="seasonLayout = 'dropdown'"
-													title="Dropdown season picker"
-													aria-label="Dropdown season picker"
-													:aria-pressed="seasonLayout === 'dropdown'"
-												>
-													<font-awesome-icon :icon="['fas', 'chevron-right']" />
-												</button>
-												<button
-													type="button"
-													:class="['btn', seasonLayout === 'pills' ? 'btn-primary' : 'btn-outline-secondary']"
-													@click="seasonLayout = 'pills'"
-													title="Pills season picker"
-													aria-label="Pills season picker"
-													:aria-pressed="seasonLayout === 'pills'"
-												>
-													<font-awesome-icon :icon="['fas', 'grip-lines']" />
-													<!-- <span class="d-none d-lg-inline ms-1">Pills</span> -->
-												</button>
-												<button
-													type="button"
-													:class="['btn', seasonLayout === 'cards' ? 'btn-primary' : 'btn-outline-secondary']"
-													@click="seasonLayout = 'cards'"
-													title="Cards season picker"
-													aria-label="Cards season picker"
-													:aria-pressed="seasonLayout === 'cards'"
-												>
-													<font-awesome-icon :icon="['fas', 'table-cells-large']" />
-													<!-- <span class="d-none d-lg-inline ms-1">Cards</span> -->
-												</button>
-												<button
-													type="button"
-													:class="['btn', seasonLayout === 'timeline' ? 'btn-primary' : 'btn-outline-secondary']"
-													@click="seasonLayout = 'timeline'"
-													title="Timeline season picker"
-													aria-label="Timeline season picker"
-													:aria-pressed="seasonLayout === 'timeline'"
-												>
-													<font-awesome-icon :icon="['fas', 'timeline']" />
-													<!-- <span class="d-none d-lg-inline ms-1">Timeline</span> -->
-												</button>
-											</div>
-										</div>
 										<!-- Change View Mode / Mark Season Dropdown -->
 										<div class="d-flex align-items-center gap-2 w-100 justify-content-center justify-content-sm-end">
 											<!-- Mark Season Dropdown -->
@@ -456,17 +407,16 @@
 
 <script setup lang="ts">
 import { averageWatchableEntitysRuntime } from '#imports';
-import { Role, type DetailedEpisode, type DetailedMovie, type DetailedSeason, type Langs } from '@cinefinn/types';
-import { msToReadable } from '@cinefinn/utilities/time';
+import { type DetailedEpisode, type DetailedMovie, type Langs } from '@cinefinn/types';
 import { debounce } from '@cinefinn/utilities/index';
-import { ref, computed, watch, watchEffect } from 'vue';
-import AddToPlaylistDialog from '~/components/AddToPlaylistDialog.vue';
+import { msToReadable } from '@cinefinn/utilities/time';
+import { useWindowSize } from '@vueuse/core';
+import { computed, ref, watch, watchEffect } from 'vue';
 import ExtendedVideo from '~/components/ExtendedVideo.vue';
-import SeriesInfo from '~/components/SID/SeriesInfo.vue';
 import EntityActionsInformation from '~/components/SID/EntityActionsInformation.vue';
 import EpisodeListViewCard from '~/components/SID/EpisodeListViewCard.vue';
-import { useWindowSize } from '@vueuse/core';
 import SeasonPicker from '~/components/SID/SeasonPicker.vue';
+import SeriesInfo from '~/components/SID/SeriesInfo.vue';
 
 const { decideSeriesImage } = useSeriesImage();
 
@@ -637,27 +587,7 @@ watch(viewMode, (newValue) => {
 	useRouter().push({ query: { ...route.query, viewMode: newValue } });
 });
 
-// Client-side switch between the three season picker layouts. The selected
-// layout is mirrored into the URL so it survives refreshes and can be shared.
-const seasonLayouts = ['dropdown', 'pills', 'cards', 'timeline'] as const;
-type SeasonPickerLayout = (typeof seasonLayouts)[number];
-
-const initialSeasonLayout: SeasonPickerLayout = seasonLayouts.find((layout) => layout === route.query.seasonLayout) ?? 'pills';
-
-const seasonLayout = ref<SeasonPickerLayout>(initialSeasonLayout);
-
-watch(seasonLayout, (newValue) => {
-	if (route.query.seasonLayout === newValue) return;
-	useRouter().replace({ query: { ...route.query, seasonLayout: newValue } });
-});
-
-watch(
-	() => route.query.seasonLayout,
-	(value) => {
-		const nextLayout = seasonLayouts.find((layout) => layout === value) ?? 'pills';
-		if (nextLayout !== seasonLayout.value) seasonLayout.value = nextLayout;
-	},
-);
+const seasonLayout = computed(() => authStore.user.settings.seasonPicker.value || 'timeline');
 
 type Tab = 'seasons' | 'movies' | 'nothing';
 

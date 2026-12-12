@@ -19,34 +19,6 @@ export interface Account {
     status: 'active' | 'suspended' | 'deleted' | 'trial';
 }
 
-type SettingsObjectType = 'hide' | 'text' | 'select' | 'checkbox';
-
-type SettingsValueCheckbox = {
-    title: string;
-    value: boolean;
-    type: 'checkbox';
-};
-
-type SettingsValueText = {
-    title: string;
-    value: string;
-    type: 'text';
-};
-
-type SettingsValueSelect = {
-    title: string;
-    value: string;
-    type: 'select';
-    options: string[];
-};
-
-type SettingsValueHide = {
-    value: string;
-    type: 'hide';
-};
-
-type SettingsKey = 'preferredLanguage' | 'showVideoTitleContainer' | 'showLatestWatchButton' | 'developerMode' | 'showNewsAddForm' | 'autoSkip' | 'skipSegments' | 'enableBetaFeatures' | 'volume';
-
 export type SettingsObject = {
     preferredLanguage: {
         title: string;
@@ -88,7 +60,15 @@ export type SettingsObject = {
         type: 'hide';
         value: number;
     };
+    seasonPicker: {
+        type: 'hide';
+        value: SeasonPickerLayout;
+        options: typeof seasonLayouts;
+    }
 };
+
+export const seasonLayouts = ['dropdown', 'pills', 'timeline'] as const;
+export type SeasonPickerLayout = (typeof seasonLayouts)[number];
 
 export interface AuthToken {
     TOKEN: string;
