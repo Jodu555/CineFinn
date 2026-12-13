@@ -115,7 +115,7 @@ const previewSelectedSeason = ref('preview-season-2');
 	padding: 0.9rem;
 	border: 1px solid rgba(255, 255, 255, 0.09);
 	border-radius: 1rem;
-	background: linear-gradient(145deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.015));
+	background: linear-gradient(145deg, rgba(255, 255, 255, 1%), rgba(255, 255, 255, 0%));
 }
 
 .season-layout-setting-badge {
@@ -242,7 +242,7 @@ const previewSelectedSeason = ref('preview-season-2');
 	gap: 0.5rem;
 	padding: 0.5rem 0.75rem;
 	border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-	background: rgba(255, 255, 255, 0.035);
+	background: rgba(255, 255, 255, 3%);
 }
 
 .season-layout-preview-title {
