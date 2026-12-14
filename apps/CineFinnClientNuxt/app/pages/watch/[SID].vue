@@ -587,7 +587,8 @@ watch(viewMode, (newValue) => {
 	useRouter().push({ query: { ...route.query, viewMode: newValue } });
 });
 
-const seasonLayout = computed(() => authStore.user.settings.seasonPicker.value || 'timeline');
+// The ? chaining is for unauthenticated users to display the default
+const seasonLayout = computed(() => authStore.user?.settings?.seasonPicker?.value || 'timeline');
 
 type Tab = 'seasons' | 'movies' | 'nothing';
 
