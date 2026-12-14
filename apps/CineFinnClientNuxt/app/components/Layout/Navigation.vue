@@ -40,9 +40,9 @@
 					<li v-if="authStore.loggedIn && authStore.user?.role >= Role.Admin" class="nav-item">
 						<router-link class="nav-link" exact-active-class="active" to="/calendarkimi">Calendar</router-link>
 					</li>
-					<!-- <li class="nav-item">
-						<router-link class="nav-link" active-class="active" to="/sync">Sync</router-link>
-					</li> -->
+					<li v-if="authStore.loggedIn && authStore.user?.settings?.enableBetaFeatures?.value" class="nav-item">
+						<NuxtLink class="nav-link" active-class="active" to="/sync">Sync</NuxtLink>
+					</li>
 					<li v-if="authStore.loggedIn" class="nav-item">
 						<NuxtLink class="nav-link" active-class="active" to="/playlists">Playlists</NuxtLink>
 					</li>

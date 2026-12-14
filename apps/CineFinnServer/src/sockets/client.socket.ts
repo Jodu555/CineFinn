@@ -16,6 +16,7 @@ import { augmentFranchiseData } from "../routes/franchise.js";
 import type { RemoteSocket } from "socket.io";
 import crypto from "crypto";
 import { cacheRegistry } from "../routes/admin/cache.js";
+import { initializeSyncSocket } from "../sync/sync.socket.js";
 
 type LocalAuthData = SocketAuthDataClient<Account | Account & timestamped>;
 
@@ -201,6 +202,10 @@ async function connectionFunction(socket: definedSocket) {
     });
 
     rmvcEmitterSocket.meta.connectionFunction(socket);
+
+    // Sync handlers share this connection. Do not register another
+    // `type: 'client'` consumer: the registry is keyed by type.
+    initializeSyncSocket(socket);
 
     if (socketAwaitConnectionMap.has(socketAuth.uniqueID)) {
         const awaitConnections = socketAwaitConnectionMap.get(socketAuth.uniqueID)!;

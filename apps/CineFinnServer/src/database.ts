@@ -96,6 +96,92 @@ const UUID_FIELD = {
     null: false,
 };
 
+function queryRows<T = any>(sql: string, values: any[] = []): Promise<T[]> {
+    return new Promise((resolve, reject) => {
+        database.pool.query(sql, values, (error, results) => {
+            if (error) {
+                reject(error);
+                return;
+            }
+            resolve(results as T[]);
+        });
+    });
+}
+
+/**
+ * `createTable` uses `CREATE TABLE IF NOT EXISTS`, so an already existing
+ * syncRooms table from an earlier target revision keeps its old columns.
+ * Bring it up to date without dropping any rows.
+ */
+async function migrateSyncRoomsTable() {
+    const databaseName = database.database;
+    const columns = await queryRows<{ COLUMN_NAME: string; }>(
+        `SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'syncRooms'`,
+        [databaseName],
+    );
+    const columnNames = new Set(columns.map((column) => column.COLUMN_NAME));
+
+    if (!columnNames.has('code')) {
+        await queryRows(`ALTER TABLE syncRooms ADD COLUMN code varchar(16) NULL`);
+        columnNames.add('code');
+    }
+    if (!columnNames.has('entityInfos')) {
+        await queryRows(`ALTER TABLE syncRooms ADD COLUMN entityInfos json NULL`);
+        columnNames.add('entityInfos');
+    }
+    // Legacy rows were inserted with a NOT NULL watchableEntity_UUID.
+    await queryRows(`ALTER TABLE syncRooms MODIFY COLUMN watchableEntity_UUID varchar(40) NULL`);
+
+    // Backfill missing/duplicate public codes before enforcing the unique index.
+    // Existing values are canonicalized as well, otherwise `"0001"` and `"1"`
+    // would both resolve to the same public room code.
+    const rows = await queryRows<{ UUID: string; code: string | null; }>(
+        `SELECT UUID, code FROM syncRooms`,
+    );
+    const usedCodes = new Set<string>();
+    let nextCandidate = 0;
+    const allocateCode = () => {
+        while (nextCandidate <= 10_000 && usedCodes.has(String(nextCandidate))) {
+            nextCandidate++;
+        }
+        if (nextCandidate > 10_000) {
+            throw new Error('Unable to allocate a free sync room code');
+        }
+        const value = String(nextCandidate);
+        nextCandidate++;
+        return value;
+    };
+    const canonicalCode = (raw: string | null): string | null => {
+        if (raw == null) return null;
+        const trimmed = String(raw).trim();
+        if (!/^\d{1,5}$/.test(trimmed)) return null;
+        const value = Number(trimmed);
+        if (!Number.isSafeInteger(value) || value < 0 || value > 10_000) return null;
+        return String(value);
+    };
+
+    for (const row of rows) {
+        const existing = canonicalCode(row.code);
+        const code = existing == null || usedCodes.has(existing)
+            ? allocateCode()
+            : existing;
+        usedCodes.add(code);
+        if (code !== row.code) {
+            await queryRows(`UPDATE syncRooms SET code = ? WHERE UUID = ?`, [code, row.UUID]);
+        }
+    }
+
+    await queryRows(`ALTER TABLE syncRooms MODIFY COLUMN code varchar(16) NOT NULL`);
+
+    const indexes = await queryRows<{ INDEX_NAME: string; }>(
+        `SELECT INDEX_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'syncRooms'`,
+        [databaseName],
+    );
+    if (!indexes.some((index) => index.INDEX_NAME === 'ux_syncRooms_code')) {
+        await queryRows(`CREATE UNIQUE INDEX ux_syncRooms_code ON syncRooms (code)`);
+    }
+}
+
 async function createTables() {
 
     await database.createTable('accounts', {
@@ -401,17 +487,30 @@ async function createTables() {
         options: {
             timestamps: true,
             PK: 'UUID',
-            K: ['series_UUID'],
+            K: ['code', 'series_UUID'],
         },
         UUID: UUID_FIELD,
+        code: {
+            type: 'varchar(16)',
+            null: false,
+        },
         series_UUID: UUID_FIELD,
-        watchableEntity_UUID: UUID_FIELD,
+        watchableEntity_UUID: {
+            type: 'varchar(40)',
+            null: true,
+        },
+        entityInfos: {
+            type: 'json',
+            null: true,
+            json: true,
+        },
         members: {
             type: 'json',
             null: false,
             json: true,
         },
     });
+    await migrateSyncRoomsTable();
 
     await database.createTable('jobs', {
         options: {

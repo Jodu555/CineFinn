@@ -6,8 +6,68 @@ import type { SocketAuthData } from "./auth.js";
 import type { SubSystem, DiskStats, Overview, ClientInfo, RequestFileData, FileChunkData, FileStartData, ErrorData, UploadCompleteData } from "./subsystem.js";
 import type * as fs from "fs";
 import type { FranchiseDataExtended } from "../models/franchise.js";
+import type { Langs } from "../models/media.js";
+import type { SyncRoomEntityInfos } from "../models/system.js";
 
 export type rmvcActions = 'play' | 'pause' | 'forward' | 'backward' | 'nextEp' | 'prevEp' | 'volHigh' | 'volDown';
+
+export type SyncRole = 0 | 1;
+
+export interface SyncRoomMemberDTO {
+    UUID: string;
+    /** Mapped from the stored member's `username`. */
+    name: string;
+    role: SyncRole;
+}
+
+/** `GET /room` item. `entityInfos` is intentionally omitted. */
+export interface SyncRoomListItemDTO {
+    ID: string;
+    /** Target series UUID, or `''` when no series has been selected. */
+    seriesID: string;
+    members: SyncRoomMemberDTO[];
+    created_at: number;
+}
+
+/** `GET /room/:code` item. */
+export interface SyncRoomDetailDTO extends SyncRoomListItemDTO {
+    entityInfos?: SyncRoomEntityInfos;
+    watchableEntityUUID?: string | null;
+}
+
+export interface SyncMessage {
+    type: 'success' | 'error';
+    message: string;
+}
+
+export interface SyncAck<T = undefined> {
+    ok: boolean;
+    message?: string;
+    data?: T;
+}
+
+export type SyncVideoAction = 'sync-playback' | 'sync-skip' | 'sync-skipTimeline';
+
+export interface SyncVideoActionPayload {
+    action: SyncVideoAction;
+    value: boolean | number | string;
+    time?: number;
+}
+
+export interface SyncVideoChangePayload {
+    season: number;
+    episode: number;
+    movie: number;
+    langchange: boolean;
+    lang: Langs;
+    /** Additive target field; absent from legacy broadcasts. */
+    watchableEntityUUID?: string | null;
+}
+
+export interface SyncVideoInfoSnapshot {
+    currentTime: number;
+    isPlaying: boolean;
+}
 
 interface videoStateChangeArg {
     isPlaying: boolean;
@@ -35,6 +95,17 @@ export interface ServerToClientEvents {
     'rmvc-get-videoState': () => void;
     'rmvc-recieve-videoStateChange': (arg0: { isPlaying: boolean; }) => void;
 
+    'sync-update-rooms': () => void;
+    'sync-message': (obj: SyncMessage) => void;
+    'sync-video-action': (obj: SyncVideoActionPayload) => void;
+    'sync-selectSeries': (obj: { ID: string; }) => void;
+    'sync-video-change': (obj: SyncVideoChangePayload) => void;
+    /**
+     * Heads-up request from the server to the owner socket. The owner must
+     * call the acknowledgement with its player snapshot.
+     */
+    'sync-video-info': (ack: (snapshot: SyncVideoInfoSnapshot) => void) => void;
+
     reload: () => void;
 }
 
@@ -49,6 +120,35 @@ export interface ClientToServerEvents {
     'rmvc-send-videoStateChange': (arg0: videoStateChangeArg) => void;
     'rmvc-send-action': (arg0: rmvcSendActionArg) => void;
     'rmvc-connect': (arg0: { rmvcID: string; }, cb: (arg0: { status: boolean; }) => void) => void;
+
+    'sync-create': (
+        obj: { ID: string; },
+        ack?: (result: SyncAck<SyncRoomDetailDTO>) => void,
+    ) => void;
+    'sync-join': (
+        obj: { ID: string; },
+        ack?: (result: SyncAck<SyncRoomDetailDTO>) => void,
+    ) => void;
+    'sync-leave': (
+        obj: { ID: string; },
+        ack?: (result: SyncAck) => void,
+    ) => void;
+    'sync-selectSeries': (
+        obj: { ID: string; },
+        ack?: (result: SyncAck) => void,
+    ) => void;
+    'sync-promote': (
+        obj: { userUUID: string; },
+        ack?: (result: SyncAck) => void,
+    ) => void;
+    'sync-video-change': (
+        obj: SyncVideoChangePayload,
+        ack?: (result: SyncAck<{ watchableEntityUUID: string | null; }>) => void,
+    ) => void;
+    'sync-video-action': (
+        obj: SyncVideoActionPayload,
+        ack?: (result: SyncAck) => void,
+    ) => void;
 }
 
 export interface ServerToScraperEvents {
@@ -119,5 +219,8 @@ export interface InterServerEvents {
 
 export interface SocketData<U = any> {
     auth: SocketAuthData<U>;
+    sync?: {
+        code: string;
+    };
 }
 

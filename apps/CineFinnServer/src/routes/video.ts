@@ -25,7 +25,7 @@ const router = new Hono()
                 return c.json({ message: 'Watchable Entity not found' }, 404);
             }
 
-            const filePath = watchableEntity.filePath;
+            const filePath = watchableEntity.filePath.replaceAll('/media/big/CineFinn-data/', '/mnt/cinefinn/');
             debug && console.log('Got filePath', filePath);
 
             // Video URLs carry auth tokens in the query and files and could be replaced or moved for now never cache anything

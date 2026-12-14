@@ -106,6 +106,21 @@ export const useAuthStore = defineStore('auth', {
                     confirmButtonText: 'Ok',
                 });
             }
+            // Leave the sync room while the socket still has a valid token.
+            // The action also resets the sync store, including timers/state
+            // owned by the room page.
+            try {
+                const syncStore = useSyncStore();
+                if (syncStore.currentRoomID !== '-1') {
+                    await syncStore.leaveRoom({ navigate: false, reloadList: false });
+                } else {
+                    syncStore.$reset();
+                }
+            } catch (error) {
+                console.log('[auth] sync cleanup during logout failed', error);
+                useSyncStore().$reset();
+            }
+
             const authCookie = useAuthCookie();
             authCookie.value = '';
             this.authToken = '';

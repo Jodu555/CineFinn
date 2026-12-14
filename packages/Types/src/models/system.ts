@@ -6,18 +6,33 @@ export interface WatchHistory {
     watchTime: number;
 }
 
-export interface SyncRoom {
-    UUID: string;
-    series_UUID: string;
-    watchableEntity_UUID: string;
-    members: SyncRoomMember[];
+import type { Langs } from './media.js';
+
+export interface SyncRoomEntityInfos {
+    season: number;
+    episode: number;
+    movie: number;
+    lang: Langs;
 }
 
-export interface SyncRoomMember {
+export interface SyncRoomStoredMember {
     UUID: string;
     username: string;
-    role: number;
+    role: 0 | 1;
 }
+
+export interface SyncRoom {
+    UUID: string;
+    /** Short public room code used in URLs and every sync event. */
+    code: string;
+    series_UUID: string;
+    watchableEntity_UUID: string | null;
+    entityInfos: SyncRoomEntityInfos | null;
+    members: SyncRoomStoredMember[];
+}
+
+/** @deprecated Use {@link SyncRoomStoredMember}. Kept for backwards compatibility. */
+export type SyncRoomMember = SyncRoomStoredMember;
 
 export type JobType = 'crawl' | 'generatePreviewImages' | 'checkForUpdates-smart' | 'checkForUpdates-old';
 

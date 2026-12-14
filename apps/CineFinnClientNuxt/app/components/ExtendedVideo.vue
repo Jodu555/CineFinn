@@ -252,7 +252,9 @@ const timelineContainerRef = ref<HTMLDivElement>();
 // State
 const videoLoading = ref(false);
 const dataLoading = ref(false);
-const screenWidth = ref(window.innerWidth);
+// SSR-safe default. A ClientOnly wrapper still avoids hydration mismatch;
+// this also keeps the component usable if it is rendered on the server.
+const screenWidth = ref(0);
 const segmentData = ref<Segment[]>([]);
 const alreadySkipped = ref<string[]>([]);
 
@@ -269,6 +271,36 @@ const cancelPendingRestore = () => {
 	pendingRestore = null;
 };
 
+// A remote sync trigger may arrive before the media has metadata. Assigning
+// currentTime in HAVE_NOTHING throws, so defer the action once and cancel it
+// if the source changes or the player unmounts first.
+let pendingSyncTrigger: { video: HTMLVideoElement; handler: EventListener } | null = null;
+const cancelPendingSyncTrigger = () => {
+	if (!pendingSyncTrigger) return;
+	try {
+		pendingSyncTrigger.video.removeEventListener('loadedmetadata', pendingSyncTrigger.handler);
+	} catch {}
+	pendingSyncTrigger = null;
+};
+const runWhenMetadataReady = (video: HTMLVideoElement, run: () => void) => {
+	cancelPendingSyncTrigger();
+	if (video.readyState >= 1) {
+		run();
+		return;
+	}
+	const handler: EventListener = () => {
+		pendingSyncTrigger = null;
+		run();
+	};
+	video.addEventListener('loadedmetadata', handler, { once: true });
+	pendingSyncTrigger = { video, handler };
+	// The event may have fired between the readyState check and listener add.
+	if (video.readyState >= 1) {
+		cancelPendingSyncTrigger();
+		run();
+	}
+};
+
 // Error UI — kept at setup top level so the template can access them
 const errorMsg = ref('');
 const videoErrorDesc = ref('');
@@ -281,14 +313,15 @@ const clearVideoError = () => {
 };
 
 const videoTitle = computed(() => {
-	if (indexStore.selectedEntity?.UUID.startsWith('MO-')) {
-		return (indexStore.selectedEntity as DetailedMovie).primaryName;
-	} else {
-		const episode = indexStore.selectedEntity as DetailedEpisode;
-		const prettySeasonIndex = String(episode.season_IDX).padStart(2, '0');
-		const prettyEpisodeIndex = String(episode.episode_IDX).padStart(2, '0');
-		return `${indexStore.detailedSerie?.title} - ${prettySeasonIndex}x${prettyEpisodeIndex}`;
+	const entity = indexStore.selectedEntity;
+	if (entity == null) return '';
+	if (entity.UUID.startsWith('MO-')) {
+		return (entity as DetailedMovie).primaryName;
 	}
+	const episode = entity as DetailedEpisode;
+	const prettySeasonIndex = String(episode.season_IDX).padStart(2, '0');
+	const prettyEpisodeIndex = String(episode.episode_IDX).padStart(2, '0');
+	return `${indexStore.detailedSerie?.title} - ${prettySeasonIndex}x${prettyEpisodeIndex}`;
 });
 
 const videoData = reactive<VideoData>({
@@ -1077,6 +1110,7 @@ const initializeVideoControls = () => {
 		}
 		// Remove a pending retry-restore listener — it must never late-fire.
 		cancelPendingRestore();
+		cancelPendingSyncTrigger();
 	};
 
 	// return the control functions for outside use
@@ -1096,6 +1130,7 @@ onMounted(async () => {
 	togglePlay = data.togglePlay;
 	cleanup = data.cleanup;
 
+	handleResize();
 	window.addEventListener('resize', handleResize);
 
 	if ('mediaSession' in navigator) {
@@ -1139,6 +1174,7 @@ watch(
 		// A stale error overlay (or pending retry restore) from the previous
 		// episode must never cover or interfere with the next source.
 		cancelPendingRestore();
+		cancelPendingSyncTrigger();
 		clearVideoError();
 		// await loadIntroData();
 	},
@@ -1148,22 +1184,43 @@ watch(
 defineExpose({
 	videoData,
 	videoLoading,
-	trigger: (action: string, value: number | boolean, time: number) => {
-		if (!videoRef.value) return;
+	trigger: (action: string, value: number | boolean, time = 0) => {
+		const video = videoRef.value;
+		if (!video) return;
 
 		switch (action) {
-			case 'sync-playback':
-				videoRef.value.currentTime = time;
-				if (value) {
-					videoRef.value.play();
-				} else {
-					videoRef.value.pause();
-				}
+			case 'sync-playback': {
+				if (typeof value !== 'boolean') return;
+				const target = Number.isFinite(time) && time >= 0 ? time : 0;
+				runWhenMetadataReady(video, () => {
+					if (videoRef.value !== video) return;
+					try {
+						video.currentTime = target;
+					} catch {
+						// The source changed or is not seekable yet.
+					}
+					if (value) {
+						// Remote playback is not a user gesture; browsers may
+						// reject it. Keep the player consistent instead of
+						// leaving an unhandled rejection behind.
+						video.play()?.catch(() => {});
+					} else {
+						video.pause();
+					}
+				});
 				break;
+			}
 			case 'sync-skip':
-			case 'sync-skipTimeline':
-				// skip function from initialization (call skip or skipPercent externally)
+			case 'sync-skipTimeline': {
+				if (typeof value !== 'number' || !Number.isFinite(value)) return;
+				runWhenMetadataReady(video, () => {
+					if (videoRef.value !== video) return;
+					// server=true suppresses the outgoing owner echo and
+					// bypasses the canPlay guard for viewers.
+					skip(value, true, true);
+				});
 				break;
+			}
 		}
 	},
 });

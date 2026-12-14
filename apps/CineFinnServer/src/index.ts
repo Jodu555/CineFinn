@@ -7,9 +7,11 @@ import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
+import { HTTPException } from 'hono/http-exception';
 import { trimTrailingSlash } from 'hono/trailing-slash';
 import { Redis } from 'ioredis';
 import { Server, Socket } from 'socket.io';
+import { ZodError } from 'zod';
 import { getConfig } from './config.js';
 import { accountsTable, authTokensTable, connectDatabase, database } from './database.js';
 import { handleSubSystemProminence } from './job/crawler.js';
@@ -27,6 +29,7 @@ import { playlistRouter } from './routes/playlist.js';
 import { previewImagesRouter } from './routes/previewImages.js';
 import { proxyRouter } from './routes/proxys.js';
 import { recommendationRouter } from './routes/recommendations/recommendations.js';
+import { roomRouter } from './routes/room.js';
 import { todoRouter } from './routes/todo.js';
 import { videoRouter } from './routes/video.js';
 import { watchRouter } from './routes/watch.js';
@@ -48,7 +51,6 @@ export const app = new Hono({
         captureRequestHeaders: [
             'user-agent',
             'service-name',
-            'auth-token',
         ],
     }))
     .use(cors())
@@ -85,6 +87,7 @@ export const app = new Hono({
     .route('/index', indexRouter)
     .route('/managment', managmentRouter)
     .route('/watch', watchRouter)
+    .route('/room', roomRouter)
     .route('/playlists', playlistRouter)
     .route('/admin', adminRouter)
     .route('/todo', todoRouter)
@@ -95,6 +98,38 @@ export const app = new Hono({
     .route('/franchise', franchiseRouter)
     .route('/video', calendarRouter)
     .route('/video', videoRouter);
+
+/**
+ * Stable JSON error envelope for every REST route.
+ *
+ * `message` is the natural Nuxt `$fetch`/FetchError shape, while
+ * `error.message` keeps the legacy Express client working during migration.
+ */
+app.onError((err, c) => {
+    if (err instanceof HTTPException) {
+        return c.json(
+            {
+                message: err.message,
+                error: { message: err.message },
+            },
+            err.status,
+        );
+    }
+
+    if (err instanceof ZodError) {
+        const message = err.issues.map((issue) => issue.message).join('; ') || 'Invalid request body';
+        return c.json({ message, error: { message } }, 400);
+    }
+
+    console.error('[app] unhandled error', err);
+    return c.json(
+        {
+            message: 'Internal server error',
+            error: { message: 'Internal server error' },
+        },
+        500,
+    );
+});
 
 export type definedSocket = Socket<AnythingToServerEvents, ServerToAnythingEvents, InterServerEvents, SocketData<Account | (Account & timestamped)>>;
 

@@ -1,6 +1,8 @@
 import { Command, CommandManager } from "@jodu555/commandmanager";
-import { accountsTable, authTokensTable, episodesTable, moviesTable, seasonsTable, seriesTable, watchableEntitysTable, watchHistoryTable } from "../database.js";
+import { accountsTable, authTokensTable, episodesTable, moviesTable, seasonsTable, seriesTable, syncRoomsTable, watchableEntitysTable, watchHistoryTable } from "../database.js";
 import type { AuthToken, WatchableEntity } from "@cinefinn/types";
+import type { SyncRoomStoredMember } from "@cinefinn/types/models/system";
+import { normalizeRoomCode, normalizeStoredMembers } from "../sync/room.mapper.js";
 import { featureFlags, getIO, loggerInstances } from "../utils.js";
 import { sendSeriesReloadToAll, sendSiteReload, socketStateMap } from "../sockets/client.socket.js";
 import { cacheRegistry } from "../routes/admin/cache.js";
@@ -396,6 +398,55 @@ function registerCommands() {
                 await fixSeasons(Job.fromDummy('crawl'));
                 console.timeEnd('fixSeasons');
                 return 'Seasons fixed!';
+            }
+        )
+    );
+
+    //Command: sync set owner <code> <userUUID>
+    commandManager.registerCommand(
+        new Command(
+            ['sync'],
+            'sync set owner <code> <userUUID>',
+            'Recovers a sync room by promoting the given user to owner',
+            async (command, [...args], scope) => {
+                if (args[1] !== 'set' || args[2] !== 'owner') {
+                    return 'Usage: sync set owner <code> <userUUID>';
+                }
+
+                const code = normalizeRoomCode(args[3]);
+                if (code == null) {
+                    return 'Invalid Room ID!';
+                }
+
+                const userUUID = args[4];
+                if (!userUUID) {
+                    return 'Please provide a user UUID';
+                }
+
+                const room = await syncRoomsTable.getOne({ code, unique: true });
+                if (!room) {
+                    return 'Room not found!';
+                }
+
+                const members = normalizeStoredMembers(room.members);
+                if (!members.some((member) => member.UUID === userUUID)) {
+                    return 'The User you want to promote is not in this room!';
+                }
+
+                const updatedMembers = members.map<SyncRoomStoredMember>((member) => ({
+                    UUID: member.UUID,
+                    username: member.username,
+                    role: member.UUID === userUUID ? 1 : 0,
+                }));
+                await syncRoomsTable.update({ UUID: room.UUID }, { members: updatedMembers });
+
+                const sockets = await getIO().fetchSockets();
+                for (const socket of sockets) {
+                    if (socket.data.auth.type !== 'client') continue;
+                    socket.emit('sync-update-rooms');
+                }
+
+                return `User ${userUUID} is now owner of room ${code}`;
             }
         )
     );
