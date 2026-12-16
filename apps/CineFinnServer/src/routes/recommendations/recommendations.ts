@@ -19,7 +19,7 @@ type CacheMap = Map<string, DetailedSeries>;
 
 async function prepareCachedSeriesMap(): Promise<CacheMap> {
     const fullSeriesMap = new Map<string, DetailedSeries>();
-    const fullSeriesIndex = await fullIndexStorage.get('fullIndex') as any as DetailedSeries[] || [];
+    const fullSeriesIndex = await fullIndexStorage.get('fullIndex') || [];
     fullSeriesIndex.forEach(s => {
         fullSeriesMap.set(s.UUID, s);
     });
@@ -31,7 +31,7 @@ async function getCachedSeriesWatchableNumber(seriesUUID: string, cacheMap?: Cac
     if (cacheMap) {
         fullIndexSeries = cacheMap.get(seriesUUID);
     } else {
-        const fullSeriesIndex = await fullIndexStorage.get('fullIndex') as any as DetailedSeries[] || [];
+        const fullSeriesIndex = await fullIndexStorage.get('fullIndex') || [];
         fullIndexSeries = fullSeriesIndex.find(x => x.UUID == seriesUUID);
     }
     let episodeCount = 0;
@@ -53,7 +53,7 @@ async function getCachedSeriesWatchableIndexes(seriesUUID: string, watchableUUID
     if (cacheMap) {
         fullIndexSeries = cacheMap.get(seriesUUID);
     } else {
-        const fullSeriesIndex = await fullIndexStorage.get('fullIndex') as any as DetailedSeries[] || [];
+        const fullSeriesIndex = await fullIndexStorage.get('fullIndex') || [];
         fullIndexSeries = fullSeriesIndex.find(x => x.UUID == seriesUUID);
     }
 

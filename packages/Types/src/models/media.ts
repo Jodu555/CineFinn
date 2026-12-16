@@ -18,6 +18,24 @@ export interface DetailedSeries extends Omit<Series & timestamped, 'seasons' | '
     movies: DetailedMovie[];
 }
 
+/**
+ * A lightweight watch-page payload.
+ * `seasons` contains metadata for every season while `detailedSeasons` only
+ * contains the seasons that were loaded eagerly (for example the first two).
+ */
+export interface DetailedSeriesOverview extends Omit<DetailedSeries, 'seasons'> {
+    seasons: Season[];
+    detailedSeasons: DetailedSeason[];
+}
+
+export interface SeasonProgress {
+    season_UUID: string;
+    season_IDX: number;
+    watchedEpisodes: number;
+    totalEpisodes: number;
+    percent: number;
+}
+
 export interface DetailedSeason extends Omit<Season & timestamped, 'episodes'> {
     episodes: DetailedEpisode[];
 }

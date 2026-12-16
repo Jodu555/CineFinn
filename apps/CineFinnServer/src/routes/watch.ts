@@ -1,8 +1,8 @@
 import { Hono, type Context } from 'hono';
 import { authFullMiddleware, authMiddleware, type AuthedVars } from '../middleware/auth.js';
 import { episodesTable, moviesTable, seasonsTable, watchableEntitysTable, watchHistoryTable } from '../database.js';
-import { getIO, isMovie, watchableUUIDToWatchable, withSpan } from '../utils.js';
-import type { Episode, Movie, WatchableEntity } from '@cinefinn/types/models/media';
+import { getIO, isMovie, queryDatabase, watchableUUIDToWatchable, withSpan } from '../utils.js';
+import type { Episode, Movie, SeasonProgress, WatchableEntity } from '@cinefinn/types/models/media';
 import type { WatchHistory } from '@cinefinn/types/models/system';
 import type { timestamped } from '@cinefinn/types/shared';
 import { generateWatchHistoryID } from '../utils/IdGenerators.js';
@@ -37,6 +37,69 @@ const router = new Hono()
         const seriesUUID = c.req.param('seriesUUID');
         const watchList = await watchHistoryTable.get({ series_UUID: seriesUUID, account_UUID: user.UUID, unique: true });
         return c.json(watchList);
+    })
+    .get('/seriesProgress/:seriesUUID', authMiddleware, async (c) => {
+        const user = c.get('credentials').user;
+        const seriesUUID = c.req.param('seriesUUID');
+
+        const rows = await queryDatabase<{
+            season_UUID: string;
+            season_IDX: number;
+            totalEpisodes: number;
+            watchedEpisodes: number;
+        }>(`
+            SELECT
+                s.UUID AS season_UUID,
+                s.season_IDX AS season_IDX,
+                COUNT(e.UUID) AS totalEpisodes,
+                COALESCE(SUM(CASE
+                    WHEN wh.watchable_UUID IS NOT NULL AND (
+                        CASE
+                            WHEN runtime.avg_runtime IS NULL OR runtime.avg_runtime <= 0 THEN wh.watchTime >= 500
+                            ELSE wh.watchTime / runtime.avg_runtime > 0.9
+                        END
+                    ) THEN 1 ELSE 0
+                END), 0) AS watchedEpisodes
+            FROM seasons s
+            LEFT JOIN episodes e ON e.season_UUID = s.UUID
+            LEFT JOIN watchHistory wh ON wh.watchable_UUID = e.UUID AND wh.account_UUID = ?
+            LEFT JOIN (
+                SELECT e2.UUID AS episode_UUID, AVG(NULLIF(we.runtime, -1)) AS avg_runtime
+                FROM episodes e2
+                LEFT JOIN watchableEntitys we ON we.watchable_UUID = e2.UUID
+                WHERE e2.serie_UUID = ?
+                GROUP BY e2.UUID
+            ) runtime ON runtime.episode_UUID = e.UUID
+            WHERE s.serie_UUID = ?
+            GROUP BY s.UUID, s.season_IDX
+            ORDER BY s.season_IDX ASC
+        `, [user.UUID, seriesUUID, seriesUUID]);
+
+        const progress: SeasonProgress[] = rows.map(row => {
+            const totalEpisodes = Number(row.totalEpisodes);
+            const watchedEpisodes = Number(row.watchedEpisodes);
+
+
+            let percent = 0;
+
+            if (totalEpisodes !== 0) {
+                if (watchedEpisodes === totalEpisodes) {
+                    percent = 100;
+                } else {
+                    percent = Math.min(99, Math.round((watchedEpisodes / totalEpisodes) * 100));
+                }
+            }
+
+            return {
+                season_UUID: row.season_UUID,
+                season_IDX: Number(row.season_IDX),
+                watchedEpisodes,
+                totalEpisodes,
+                percent,
+            };
+        });
+
+        return c.json(progress);
     })
     .post('/markSeason/:seasonUUID/:bool', authMiddleware, async (c) => {
 

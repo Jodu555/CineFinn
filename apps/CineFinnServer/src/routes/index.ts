@@ -1,23 +1,22 @@
-import fs from "fs";
-import path from "path";
-import { type FrontendSeries, type Season, type Movie, type DetailedEpisode, type DetailedSeason, type DetailedMovie, type DetailedSeries, type Episode, type Series, type WatchableEntity } from "@cinefinn/types/models/media";
+import { type DetailedEpisode, type DetailedMovie, type DetailedSeason, type DetailedSeries, type DetailedSeriesOverview, type Episode, type FrontendSeries, type Movie, type Season, type Series, type WatchableEntity } from "@cinefinn/types/models/media";
 import { Role } from "@cinefinn/types/models/user";
 import type { timestamped } from "@cinefinn/types/shared";
+import type { CheckForUpdatesOutput } from "@cinefinn/types/socket";
+import { tryCatch } from "@cinefinn/utilities/tryCatch";
+import fs from "fs";
 import { Hono } from "hono";
+import path from "path";
+import { createStorage, prefixStorage } from "unstorage";
+import z from "zod";
+import { getConfig } from "../config.js";
 import { ignoranceTable, seriesTable, watchableEntitysTable } from "../database.js";
 import { authFullMiddleware, authMiddleware } from "../middleware/auth.js";
-import { cachingMiddleware, forEachNonBlockingAsync, queryDatabase } from "../utils.js";
-import { createStorage, prefixStorage, type Storage } from "unstorage";
-import pLimit from 'p-limit';
-import z from "zod";
-import { sendSeriesReloadToAll } from "../sockets/client.socket.js";
-import { generateSeriesID } from "../utils/IdGenerators.js";
-import { getConfig } from "../config.js";
-import type { CheckForUpdatesOutput } from "@cinefinn/types/socket";
 import { filenameParser, type Langs, type ParsedInformation } from "../parser.js";
+import { sendSeriesReloadToAll } from "../sockets/client.socket.js";
 import { getScraperSocket } from "../sockets/scraper.socket.js";
+import { cachingMiddleware, queryDatabase } from "../utils.js";
+import { generateSeriesID } from "../utils/IdGenerators.js";
 import { cacheRegistry } from "./admin/cache.js";
-import { tryCatch } from "@cinefinn/utilities/tryCatch";
 
 const languageSortIndex = {
     'GerDub': 0,
@@ -35,11 +34,10 @@ const languageSortIndex = {
  */
 const indexStorage = createStorage();
 /**
- * The Storage for a detailed Series where on key `fullIndex` the list of all detailed series is stored. This is used for the `/all` route.
- * But on `fullIndex-[Series-UUID]` the detailed series is stored for the `/:S-UUID` route.
+ * Cache for the list of all detailed series. The `/all` route warms it and the
+ * per-series, watch, and season routes read from it.
  */
-//TODO: The list of fullIndexStorage maybe irrelevant as the computation should not take that long. As we can expect to already have every S-UUID stored
-const fullIndexStorage = prefixStorage<DetailedSeries>(indexStorage, 'fullIndex');
+const fullIndexStorage = prefixStorage<DetailedSeries[]>(indexStorage, 'fullIndex');
 /**
  * The Storage for the undetailed Series where on key `undetailedIndex` the list of all undetailed series is stored. This is used for the `/` route.
  */
@@ -51,6 +49,178 @@ cacheRegistry.set('index', indexStorage);
 cacheRegistry.set('fullIndex', fullIndexStorage);
 cacheRegistry.set('undetailedIndex', undetailedIndexStorage);
 cacheRegistry.set('seriesUpdate', seriesUpdateStorage);
+
+/**
+ * The watch page only needs the first few seasons eagerly. Other seasons are
+ * sliced out of the existing full-series cache when they are requested.
+ */
+const INITIAL_DETAILED_SEASON_COUNT = 2;
+
+async function getAllDetailedSeries(): Promise<DetailedSeries[]> {
+    const cached = await fullIndexStorage.getItem('fullIndex');
+    if (cached != null) return cached;
+
+    const rows = await queryDatabase<any>(`
+        SELECT
+            series.*,
+            (SELECT COALESCE(CONCAT('[', GROUP_CONCAT(
+            JSON_OBJECT(
+                'UUID', s.UUID,
+                'serie_UUID', s.serie_UUID,
+                'season_IDX', s.season_IDX,
+                'episodes', s.episodes,
+                'created_at', s.created_at,
+                'updated_at', s.updated_at
+            )
+            ), ']'), '[]') FROM seasons s WHERE s.serie_UUID = series.UUID) AS seasons_array,
+            (SELECT COALESCE(CONCAT('[', GROUP_CONCAT(
+            JSON_OBJECT(
+                'UUID', m.UUID,
+                'primaryName', m.primaryName,
+                'serie_UUID', m.serie_UUID,
+                'movie_IDX', m.movie_IDX,
+                'created_at', m.created_at,
+                'updated_at', m.updated_at
+            )
+            ), ']'), '[]') FROM movies m WHERE m.serie_UUID = series.UUID) AS movies_array,
+            (SELECT COALESCE(CONCAT('[', GROUP_CONCAT(
+            JSON_OBJECT(
+                'UUID', e.UUID,
+                'serie_UUID', e.serie_UUID,
+                'season_UUID', e.season_UUID,
+                'season_IDX', e.season_IDX,
+                'episode_IDX', e.episode_IDX,
+                'created_at', e.created_at,
+                'updated_at', e.updated_at
+            )
+            ), ']'), '[]') FROM episodes e WHERE e.serie_UUID = series.UUID) AS episodes_array
+        FROM series
+    `);
+
+    const watchableEntitysByWatchableUUID = new Map<string, (WatchableEntity & timestamped)[]>();
+    for (const watchableEntity of await watchableEntitysTable.get({})) {
+        const list = watchableEntitysByWatchableUUID.get(watchableEntity.watchable_UUID);
+        if (list != undefined) {
+            list.push(watchableEntity);
+        } else {
+            watchableEntitysByWatchableUUID.set(watchableEntity.watchable_UUID, [watchableEntity]);
+        }
+    }
+
+    const output = rows.map((row: any, index: number) => {
+        index % 50 == 0 && console.log(`=> Working.... ${index}/${rows.length} series`);
+
+        const seasons = JSON.parse(row.seasons_array) as Season[];
+        const movies = row.movies_array != undefined ? JSON.parse(row.movies_array) as Movie[] : [] as Movie[];
+        const episodes = row.episodes_array != undefined ? JSON.parse(row.episodes_array) as Episode[] : [] as Episode[];
+
+        const episodeBySeasonUUID = new Map<string, Episode[]>();
+        for (const episode of episodes) {
+            const list = episodeBySeasonUUID.get(episode.season_UUID);
+            if (list != undefined) {
+                list.push(episode);
+            } else {
+                episodeBySeasonUUID.set(episode.season_UUID, [episode]);
+            }
+        }
+
+        const detailedSeasons = seasons.map((season) => ({
+            ...season,
+            episodes: (episodeBySeasonUUID.get(season.UUID) ?? [])
+                .sort((a, b) => a.episode_IDX - b.episode_IDX)
+                .map((episode) => ({
+                    ...episode,
+                    watchableEntitys: (watchableEntitysByWatchableUUID.get(episode.UUID) ?? [])
+                        .map((watchableEntity) => {
+                            delete (watchableEntity as any).filePath;
+                            return watchableEntity;
+                        })
+                        .sort((a, b) => languageSortIndex[a.lang] - languageSortIndex[b.lang]),
+                } as DetailedEpisode)),
+        } as DetailedSeason)).sort((a, b) => a.season_IDX - b.season_IDX);
+
+        const detailedMovies = movies.map((movie) => ({
+            ...movie,
+            watchableEntitys: (watchableEntitysByWatchableUUID.get(movie.UUID) ?? [])
+                .map((watchableEntity) => {
+                    delete (watchableEntity as any).filePath;
+                    return watchableEntity;
+                })
+                .sort((a, b) => languageSortIndex[a.lang] - languageSortIndex[b.lang]),
+        } as DetailedMovie)).sort((a, b) => a.movie_IDX - b.movie_IDX);
+
+        const { seasons_array, movies_array, episodes_array, tags, infos, refs, ...series } = row;
+        return {
+            ...series,
+            tags: JSON.parse(tags),
+            infos: JSON.parse(infos),
+            refs: JSON.parse(refs),
+            seasons: detailedSeasons,
+            movies: detailedMovies,
+        } as DetailedSeries;
+    });
+
+    await fullIndexStorage.setItem('fullIndex', output);
+    return output;
+}
+
+/**
+ * This Endpoint is just syntactic Sugar around the fullIndexStorage that is also returned from `/index/all`
+ * @param seriesUUID the Series to get the Full Details for
+ * @returns The Detailed series in the format of /index/all
+ */
+async function getCachedDetailedSeries(seriesUUID: string): Promise<DetailedSeries | undefined> {
+    return (await getAllDetailedSeries())
+        .find((series) => series.UUID === seriesUUID);
+}
+
+/**
+ * 
+ * @param series the series to build the overview for
+ * @param requestedSeasonUUIDs the additionalSeasonUUIDS Array to Add ontop of the first 2
+ * @returns The Detailed Series overview based on the INITIAL SEASON COUNT and the requestedSeason UUIDS
+ */
+function buildWatchOverview(series: DetailedSeries, requestedSeasonUUIDs: string[]): DetailedSeriesOverview {
+    const eagerSeasonUUIDs = new Set([
+        ...series.seasons.slice(0, INITIAL_DETAILED_SEASON_COUNT).map((season) => season.UUID),
+        ...requestedSeasonUUIDs,
+    ]);
+
+    return {
+        ...series,
+        seasons: series.seasons.map((season) => ({
+            ...season,
+            episodes: season.episodes.length,
+        })),
+        detailedSeasons: series.seasons.filter((season) => eagerSeasonUUIDs.has(season.UUID)),
+    };
+}
+
+/**
+ * Boils down the seasonUUID and episodeUUID params into an actionable list with seasonUUIDs
+ * @param series the series to map against
+ * @param seasonUUID the possible seasonUUID
+ * @param episodeUUID the possible episodeUUID
+ * @returns List of Applicable Season UUIDS
+ */
+function getRequestedSeasonUUIDs(series: DetailedSeries, seasonUUID?: string, episodeUUID?: string) {
+    const requestedSeasonUUIDs = new Set<string>();
+
+    if (seasonUUID != undefined && series.seasons.some((season) => season.UUID === seasonUUID)) {
+        requestedSeasonUUIDs.add(seasonUUID);
+    }
+
+    if (episodeUUID != undefined) {
+        const season = series.seasons.find((season) =>
+            season.episodes.some((episode) => episode.UUID === episodeUUID)
+        );
+        if (season != undefined) {
+            requestedSeasonUUIDs.add(season.UUID);
+        }
+    }
+
+    return [...requestedSeasonUUIDs];
+}
 
 export async function getFrontEndSeries() {
     const result = (await queryDatabase(`
@@ -147,270 +317,42 @@ const router = new Hono()
         return c.json(result);
     })
     .get('/all', authMiddleware, async (c) => {
-        const TIMING = false;
-
-        if (await fullIndexStorage.hasItem('fullIndex')) {
-            const fullIndex = await fullIndexStorage.getItem('fullIndex');
-            return c.json(fullIndex);
-        }
-
-        const output = [] as DetailedSeries[];
-        TIMING && console.time('queryDatabase');
-        const rows = await queryDatabase(`
-          SELECT 
-            series.*,
-            (SELECT COALESCE(CONCAT('[', GROUP_CONCAT(
-            JSON_OBJECT(
-                'UUID', s.UUID,
-                'serie_UUID', s.serie_UUID,
-                'season_IDX', s.season_IDX,
-                'episodes', s.episodes,
-                'created_at', s.created_at,
-                'updated_at', s.updated_at
-            )
-            ), ']'), '[]') FROM seasons s WHERE s.serie_UUID = series.UUID) AS seasons_array,
-            (SELECT COALESCE(CONCAT('[', GROUP_CONCAT(
-            JSON_OBJECT(
-                'UUID', m.UUID,
-                'primaryName', m.primaryName,
-                'serie_UUID', m.serie_UUID,
-                'movie_IDX', m.movie_IDX,
-                'created_at', m.created_at,
-                'updated_at', m.updated_at
-            )
-            ), ']'), '[]') FROM movies m WHERE m.serie_UUID = series.UUID) AS movies_array,
-            (SELECT COALESCE(CONCAT('[', GROUP_CONCAT(
-            JSON_OBJECT(
-                'UUID', e.UUID,
-                'serie_UUID', e.serie_UUID,
-                'season_UUID', e.season_UUID,
-                'season_IDX', e.season_IDX,
-                'episode_IDX', e.episode_IDX,
-                'created_at', e.created_at,
-                'updated_at', e.updated_at
-            )
-            ), ']'), '[]') FROM episodes e WHERE e.serie_UUID = series.UUID) AS episodes_array
-        FROM series
-            `) as any;
-        TIMING && console.timeEnd('queryDatabase');
-
-        TIMING && console.time('getAllWatchableEntitys');
-        const allWatchableEntitys = await watchableEntitysTable.get({});
-        TIMING && console.timeEnd('getAllWatchableEntitys');
-
-        const watchableEntitysByWatchableUUID = new Map<string, (WatchableEntity & timestamped)[]>();
-
-        for (const watchableEntity of allWatchableEntitys) {
-            if (watchableEntitysByWatchableUUID.has(watchableEntity.watchable_UUID)) {
-                watchableEntitysByWatchableUUID.get(watchableEntity.watchable_UUID)!.push(watchableEntity);
-            } else {
-                watchableEntitysByWatchableUUID.set(watchableEntity.watchable_UUID, [watchableEntity]);
-            }
-        }
-
-        TIMING && console.time('forEachNonBlockingAsync');
-        await forEachNonBlockingAsync(rows, 10, async (row: any, index) => {
-            index % 50 == 0 && console.log(`=> Working.... ${index}/${rows.length} series`);
-            const seasons = JSON.parse(row.seasons_array) as Season[];
-            const movies = row.movies_array != undefined ? JSON.parse(row.movies_array) as Movie[] : [] as Movie[];
-            const episodes = row.episodes_array != undefined ? JSON.parse(row.episodes_array) as Episode[] : [] as Episode[];
-
-            const episodeBySeasonUUID = new Map<string, Episode[]>();
-            for (const episode of episodes) {
-                if (episodeBySeasonUUID.has(episode.season_UUID)) {
-                    episodeBySeasonUUID.get(episode.season_UUID)!.push(episode);
-                } else {
-                    episodeBySeasonUUID.set(episode.season_UUID, [episode]);
-                }
-            }
-
-            const newSeasons = seasons.map((season) => {
-                const episode = episodeBySeasonUUID.get(season.UUID)!;
-                const newEpisodes = episode.map((episode) => {
-                    const watchableEntitys = watchableEntitysByWatchableUUID.get(episode.UUID)!;
-                    //TODO: Maybe Precompute this before where episodeBySeasonUUID get's filled
-                    const output = watchableEntitys
-                        .map(we => { delete (we as any).filePath; return we; })
-                        .sort((a, b) => languageSortIndex[a.lang] - languageSortIndex[b.lang]);
-                    return {
-                        ...episode,
-                        watchableEntitys: output,
-                    } as DetailedEpisode;
-                });
-
-                return {
-                    ...season,
-                    episodes: newEpisodes.sort((a, b) => a.episode_IDX - b.episode_IDX),
-                } as DetailedSeason;
-            });
-
-            const newMovies = movies.map((movie) => {
-                const watchableEntitys = watchableEntitysByWatchableUUID.get(movie.UUID)!;
-                //TODO: Maybe Precompute this before where episodeBySeasonUUID get's filled
-                const output = watchableEntitys
-                    .map(we => { delete (we as any).filePath; return we; })
-                    .sort((a, b) => languageSortIndex[a.lang] - languageSortIndex[b.lang]);
-                return {
-                    ...movie,
-                    watchableEntitys: output,
-                } as DetailedMovie;
-            });
-
-            const obj = {
-                ...row,
-                tags: JSON.parse(row.tags),
-                infos: JSON.parse(row.infos),
-                refs: JSON.parse(row.refs),
-                seasons: newSeasons.sort((a, b) => a.season_IDX - b.season_IDX),
-                movies: newMovies.sort((a, b) => a.movie_IDX - b.movie_IDX),
-            } as DetailedSeries & { seasons_array?: string; movies_array?: string; episodes_array?: string; };
-            delete obj.seasons_array;
-            delete obj.movies_array;
-            delete obj.episodes_array;
-
-            output.push(obj);
-        });
-        TIMING && console.timeEnd('forEachNonBlockingAsync');
-
-        //Putting this here allows the caching to be done after the request has been returned
-        new Promise<void>((res) => {
-            setImmediate(async () => {
-                TIMING && console.time('caching');
-                const limit = pLimit(5);
-                const promises = output.map(s => {
-                    limit(() => fullIndexStorage.setItem(`fullIndex-${s.UUID}`, s));
-                });
-                await Promise.all(promises);
-                TIMING && console.timeEnd('caching');
-
-                TIMING && console.time('fullIndexStorage.setItem');
-                //@ts-expect-error
-                await fullIndexStorage.setItem('fullIndex', output);
-                TIMING && console.timeEnd('fullIndexStorage.setItem');
-                res();
-            });
-        });
-
-        return c.json(output);
-
+        return c.json(await getAllDetailedSeries());
     })
-    .get('/:S-UUID', cachingMiddleware(fullIndexStorage, (c) => `fullIndex-${c.req.param('S-UUID')}`), async (c) => {
-
-        const rows = (await queryDatabase(`
-        SELECT 
-            series.*,
-            (SELECT COALESCE(CONCAT('[', GROUP_CONCAT(
-            JSON_OBJECT(
-                'UUID', s.UUID,
-                'serie_UUID', s.serie_UUID,
-                'season_IDX', s.season_IDX,
-                'episodes', s.episodes,
-                'created_at', s.created_at,
-                'updated_at', s.updated_at
-            )
-            ), ']'), '[]') FROM seasons s WHERE s.serie_UUID = series.UUID) AS seasons_array,
-            (SELECT COALESCE(CONCAT('[', GROUP_CONCAT(
-            JSON_OBJECT(
-                'UUID', m.UUID,
-                'primaryName', m.primaryName,
-                'serie_UUID', m.serie_UUID,
-                'movie_IDX', m.movie_IDX,
-                'created_at', m.created_at,
-                'updated_at', m.updated_at
-            )
-            ), ']'), '[]') FROM movies m WHERE m.serie_UUID = series.UUID) AS movies_array,
-            (SELECT COALESCE(CONCAT('[', GROUP_CONCAT(
-            JSON_OBJECT(
-                'UUID', e.UUID,
-                'serie_UUID', e.serie_UUID,
-                'season_UUID', e.season_UUID,
-                'season_IDX', e.season_IDX,
-                'episode_IDX', e.episode_IDX,
-                'created_at', e.created_at,
-                'updated_at', e.updated_at
-            )
-            ), ']'), '[]') FROM episodes e WHERE e.serie_UUID = series.UUID) AS episodes_array
-        FROM series WHERE UUID = ?`, [c.req.param('S-UUID')]));
-
-        const allWatchableEntitys = await watchableEntitysTable.get({
-            serie_UUID: c.req.param('S-UUID')
-        });
-
-        const watchableEntitysByWatchableUUID = new Map<string, (WatchableEntity & timestamped)[]>();
-
-        for (const watchableEntity of allWatchableEntitys) {
-            if (watchableEntitysByWatchableUUID.has(watchableEntity.watchable_UUID)) {
-                watchableEntitysByWatchableUUID.get(watchableEntity.watchable_UUID)!.push(watchableEntity);
-            } else {
-                watchableEntitysByWatchableUUID.set(watchableEntity.watchable_UUID, [watchableEntity]);
-            }
-        }
-
-        let outputSeries: DetailedSeries | undefined;
-
-        await forEachNonBlockingAsync(rows, 20, async (row: any, index) => {
-            const seasons = JSON.parse(row.seasons_array) as Season[];
-            const movies = row.movies_array != undefined ? JSON.parse(row.movies_array) as Movie[] : [] as Movie[];
-            const episodes = row.episodes_array != undefined ? JSON.parse(row.episodes_array) as Episode[] : [] as Episode[];
-
-            const newSeasons = seasons.map((season) => {
-                const episode = episodes.filter(e => e.season_UUID == season.UUID);
-
-                const newEpisodes = episode.map((episode) => {
-                    // const watchableEntitys = allWatchableEntitys.filter(we => we.watchable_UUID == episode.UUID);
-                    const watchableEntitys = watchableEntitysByWatchableUUID.get(episode.UUID)!;
-                    //TODO: Maybe Precompute this before where episodeBySeasonUUID get's filled
-                    const output = watchableEntitys
-                        .map(we => { delete (we as any).filePath; return we; })
-                        .sort((a, b) => languageSortIndex[a.lang] - languageSortIndex[b.lang]);
-                    return {
-                        ...episode,
-                        watchableEntitys: output,
-                    } as DetailedEpisode;
-                });
-
-                return {
-                    ...season,
-                    episodes: newEpisodes.sort((a, b) => a.episode_IDX - b.episode_IDX),
-                } as DetailedSeason;
-            });
-
-            const newMovies = movies.map((movie) => {
-                // const watchableEntitys = allWatchableEntitys.filter(we => we.watchable_UUID == movie.UUID);
-                const watchableEntitys = watchableEntitysByWatchableUUID.get(movie.UUID)!;
-                //TODO: Maybe Precompute this before where episodeBySeasonUUID get's filled
-                const output = watchableEntitys
-                    .map(we => { delete (we as any).filePath; return we; })
-                    .sort((a, b) => languageSortIndex[a.lang] - languageSortIndex[b.lang]);
-                return {
-                    ...movie,
-                    watchableEntitys: output,
-                } as DetailedMovie;
-            });
-
-            const obj = {
-                ...row,
-                tags: JSON.parse(row.tags),
-                infos: JSON.parse(row.infos),
-                refs: JSON.parse(row.refs),
-                seasons: newSeasons.sort((a, b) => a.season_IDX - b.season_IDX),
-                movies: newMovies.sort((a, b) => a.movie_IDX - b.movie_IDX),
-            } as DetailedSeries & { seasons_array?: string; movies_array?: string; episodes_array?: string; };
-            delete obj.seasons_array;
-            delete obj.movies_array;
-            delete obj.episodes_array;
-
-            outputSeries = obj;
-        });
-
-
-        if (outputSeries == undefined) {
+    .get('/:S-UUID/watch', async (c) => {
+        const detailedSeries = await getCachedDetailedSeries(c.req.param('S-UUID'));
+        if (detailedSeries == undefined) {
             return c.json({
                 error: 'Serie not found',
             }, 404);
         }
 
-        return c.json(outputSeries as DetailedSeries);
+        const requestedSeasonUUIDs = getRequestedSeasonUUIDs(
+            detailedSeries,
+            c.req.query('season'),
+            c.req.query('episode')
+        );
+        return c.json(buildWatchOverview(detailedSeries, requestedSeasonUUIDs));
+    })
+    .get('/:S-UUID/seasons/:seasonUUID', async (c) => {
+        const detailedSeries = await getCachedDetailedSeries(c.req.param('S-UUID'));
+        const season = detailedSeries?.seasons.find((season) => season.UUID === c.req.param('seasonUUID'));
+        if (season == undefined) {
+            return c.json({
+                error: 'Season not found',
+            }, 404);
+        }
+        return c.json(season);
+    })
+    .get('/:S-UUID', async (c) => {
+        const detailedSeries = await getCachedDetailedSeries(c.req.param('S-UUID'));
+        if (detailedSeries == undefined) {
+            return c.json({
+                error: 'Serie not found',
+            }, 404);
+        }
+
+        return c.json(detailedSeries);
     })
     .get('/:S-UUID/checkForUpdates', authMiddleware, cachingMiddleware(seriesUpdateStorage, (c) => `checkForUpdates-${c.req.param('S-UUID')}`), async (c) => {
         const serieUUID = c.req.param('S-UUID');
@@ -525,10 +467,7 @@ const router = new Hono()
 
         await seriesTable.update({ UUID: seriesUUID }, updatable);
 
-        await fullIndexStorage.removeItem(`fullIndex-${seriesUUID}`);
-        await fullIndexStorage.removeItem(`fullIndex`);
-        await undetailedIndexStorage.removeItem('undetailedIndex');
-
+        await invalidate();
 
         await sendSeriesReloadToAll();
 
@@ -555,8 +494,11 @@ const router = new Hono()
 
         console.log('Created new series', series);
         await seriesTable.create(series);
-        await undetailedIndexStorage.removeItem('undetailedIndex');
-        await fullIndexStorage.removeItem('fullIndex');
+
+        await invalidate();
+
+        await sendSeriesReloadToAll();
+
         return c.json(series);
     })
     .post('/:S-UUID/cover', authFullMiddleware((user) => user.role >= Role.Admin), async (c) => {
@@ -589,14 +531,19 @@ const router = new Hono()
             },
         });
 
-        await fullIndexStorage.removeItem(`fullIndex`);
-        await fullIndexStorage.removeItem(`fullIndex-${seriesUUID}`);
-        await undetailedIndexStorage.removeItem('undetailedIndex');
+        await invalidate();
+
+        await sendSeriesReloadToAll();
 
         return c.json({
             message: 'Successfully updated series cover',
         });
     });
+
+async function invalidate() {
+    await fullIndexStorage.removeItem(`fullIndex`);
+    await undetailedIndexStorage.removeItem('undetailedIndex');
+}
 
 async function downloadImage(url: string) {
     const response = await fetch(url);
@@ -605,4 +552,5 @@ async function downloadImage(url: string) {
     return file;
 }
 
-export { router as indexRouter, indexStorage, fullIndexStorage, undetailedIndexStorage };
+export { fullIndexStorage, router as indexRouter, indexStorage, undetailedIndexStorage };
+
