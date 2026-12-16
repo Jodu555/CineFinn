@@ -4,7 +4,7 @@
 		<select v-if="layout === 'dropdown'" v-model="selectedSeason" class="form-select" style="width: auto" aria-label="Change Seasons">
 			<option v-for="season in seasons" :key="season.UUID" :value="season.UUID">
 				Season {{ season.season_IDX }} ({{ Array.isArray(season.episodes) ? season.episodes.length : season.episodes }}
-				episodes)
+				episodes){{ isSeasonLoading(season) ? ' · loading…' : '' }}
 			</option>
 			<option
 				v-if="missingSeasons != undefined && missingSeasons.length > 0"
@@ -41,9 +41,19 @@
 						:aria-pressed="selectedSeason === season.UUID"
 						:aria-label="`Season ${season.season_IDX}, ${episodeCount(season)} episodes`"
 						@click="selectedSeason = season.UUID"
+						@mouseenter="requestSeasonPrefetch(season.UUID)"
+						@focus="requestSeasonPrefetch(season.UUID)"
+						@touchstart.passive="requestSeasonPrefetch(season.UUID)"
 					>
 						<span class="season-pill-index">S{{ season.season_IDX }}</span>
 						<span class="season-pill-count">{{ episodeCount(season) }} Ep.</span>
+						<font-awesome-icon
+							v-if="isSeasonLoading(season)"
+							:icon="['fas', 'spinner']"
+							spin
+							class="season-loading-icon"
+							aria-hidden="true"
+						/>
 
 						<span v-if="authStore.loggedIn && seasonProgress(season) > 0" class="season-pill-bar" aria-hidden="true">
 							<span :style="{ width: seasonProgress(season) + '%' }"></span>
@@ -95,10 +105,20 @@
 					:class="{ active: selectedSeason === season.UUID, complete: seasonProgress(season) === 100 }"
 					:aria-pressed="selectedSeason === season.UUID"
 					@click="selectedSeason = season.UUID"
+					@mouseenter="requestSeasonPrefetch(season.UUID)"
+					@focus="requestSeasonPrefetch(season.UUID)"
+					@touchstart.passive="requestSeasonPrefetch(season.UUID)"
 				>
 					<span class="season-card-head">
 						<span class="season-card-kicker">Season</span>
-						<span v-if="seasonProgress(season) === 100" class="season-card-check" aria-label="Season watched">
+						<font-awesome-icon
+							v-if="isSeasonLoading(season)"
+							:icon="['fas', 'spinner']"
+							spin
+							class="season-loading-icon"
+							aria-hidden="true"
+						/>
+						<span v-else-if="seasonProgress(season) === 100" class="season-card-check" aria-label="Season watched">
 							<font-awesome-icon :icon="['fas', 'check']" />
 						</span>
 					</span>
@@ -162,10 +182,14 @@
 						:class="{ active: selectedSeason === season.UUID, complete: seasonProgress(season) === 100 }"
 						:aria-pressed="selectedSeason === season.UUID"
 						@click="selectedSeason = season.UUID"
+						@mouseenter="requestSeasonPrefetch(season.UUID)"
+						@focus="requestSeasonPrefetch(season.UUID)"
+						@touchstart.passive="requestSeasonPrefetch(season.UUID)"
 					>
 						<span class="season-step-top">
 							<span class="season-step-dot">
-								<font-awesome-icon v-if="seasonProgress(season) === 100" :icon="['fas', 'check']" />
+								<font-awesome-icon v-if="isSeasonLoading(season)" :icon="['fas', 'spinner']" spin />
+								<font-awesome-icon v-else-if="seasonProgress(season) === 100" :icon="['fas', 'check']" />
 								<span v-else>{{ season.season_IDX }}</span>
 							</span>
 						</span>
@@ -230,6 +254,10 @@ const props = defineProps<{
 	progressOverride?: Record<string, number>;
 }>();
 
+const emit = defineEmits<{
+	(event: 'prefetch-season', seasonUUID: string): void;
+}>();
+
 const selectedSeason = defineModel<string>({ required: true });
 
 const authStore = useAuthStore();
@@ -241,6 +269,15 @@ const canScrollRight = ref(false);
 
 const episodeCount = (season: Season) => (Array.isArray(season.episodes) ? season.episodes.length : season.episodes);
 
+const isSeasonLoading = (season: Season) => {
+	return Boolean(indexStore.seasonPromises[season.UUID]);
+};
+
+const requestSeasonPrefetch = (seasonUUID: string) => {
+	if (!seasonUUID || seasonUUID === selectedSeason.value) return;
+	emit('prefetch-season', seasonUUID);
+};
+
 const progressBySeason = computed(() => {
 	const progress = new Map<string, number>();
 	if (!authStore.loggedIn) return progress;
@@ -250,7 +287,9 @@ const progressBySeason = computed(() => {
 	for (const season of props.seasons) {
 		const detailed = indexStore.detailedSeasons.find((item) => item.UUID === season.UUID);
 		if (!detailed || detailed.episodes.length === 0) {
-			progress.set(season.UUID, 0);
+			// Seasons outside the eagerly loaded window only have a compact
+			// progress summary. Without this they would incorrectly look unwatched.
+			progress.set(season.UUID, indexStore.seasonProgress[season.UUID]?.percent ?? 0);
 			continue;
 		}
 
@@ -416,6 +455,11 @@ onUnmounted(() => {
 	font-size: 0.72rem;
 	font-weight: 500;
 	opacity: 0.68;
+}
+
+.season-loading-icon {
+	font-size: 0.72rem;
+	opacity: 0.9;
 }
 
 .season-pill.active .season-pill-count {

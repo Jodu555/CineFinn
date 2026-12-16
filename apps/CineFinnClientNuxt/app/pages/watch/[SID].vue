@@ -118,7 +118,18 @@
 										</div>
 									</div>
 
-									<SeasonPicker v-model="selectedSeason" :seasons="series.seasons ?? []" :missing-seasons="missingSeasons" :layout="seasonLayout" />
+									<SeasonPicker
+										v-model="selectedSeason"
+										:seasons="series.seasons ?? []"
+										:missing-seasons="missingSeasons"
+										:layout="seasonLayout"
+										@prefetch-season="prefetchSeason"
+									/>
+
+									<div v-if="indexStore.overviewError && !indexStore.detailedSerie" class="alert alert-danger" role="alert">
+										<div class="fw-semibold">Could not load the watch page.</div>
+										<div class="small">{{ indexStore.overviewError }}</div>
+									</div>
 
 									<div v-if="useDeveloperMode()" class="text-muted small mb-0">
 										<p>
@@ -134,8 +145,49 @@
 										</p>
 									</div>
 
+									<!-- Season loading skeleton -->
+									<div v-if="isCurrentSeasonLoading" class="placeholder-glow" aria-live="polite" aria-busy="true">
+										<div v-if="viewMode === 'list'" class="d-flex flex-column gap-2">
+											<div v-for="n in 6" :key="`season-skeleton-${n}`" class="card border-secondary border-opacity-25">
+												<div class="card-body d-flex align-items-center gap-3 py-3">
+													<span class="placeholder rounded-circle flex-shrink-0" style="width: 2.75rem; height: 2.75rem"></span>
+													<div class="flex-grow-1">
+														<span class="placeholder col-4 mb-2"></span>
+														<span class="placeholder col-7"></span>
+													</div>
+													<span class="placeholder col-1"></span>
+												</div>
+											</div>
+										</div>
+										<div v-else class="row row-cols-4 row-cols-sm-6 row-cols-md-8 row-cols-lg-10 row-cols-xl-12 g-2">
+											<div v-for="n in 24" :key="`season-skeleton-compact-${n}`" class="col">
+												<div class="card border-secondary border-opacity-25" style="height: 4.5rem">
+													<div class="card-body p-2 d-flex align-items-center justify-content-center">
+														<span class="placeholder col-5"></span>
+													</div>
+												</div>
+											</div>
+										</div>
+										<p class="small text-muted text-center mt-3 mb-0">
+											<font-awesome-icon :icon="['fas', 'spinner']" spin class="me-2" />
+											Loading season {{ selectedSeasonIndex }}…
+										</p>
+									</div>
+
+									<!-- Season loading error -->
+									<div v-else-if="currentSeasonError" class="alert alert-danger d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3" role="alert">
+										<div>
+											<div class="fw-semibold">Could not load this season.</div>
+											<div class="small text-danger-emphasis">Check your connection and try again.</div>
+										</div>
+										<button type="button" class="btn btn-outline-danger btn-sm" @click="retryCurrentSeason">
+											<font-awesome-icon :icon="['fas', 'arrow-rotate-left']" class="me-2" />
+											Retry
+										</button>
+									</div>
+
 									<!-- List View -->
-									<div v-if="viewMode === 'list'" class="d-flex flex-column gap-2">
+									<div v-else-if="viewMode === 'list'" class="d-flex flex-column gap-2">
 										<EpisodeListViewCard
 											v-for="episode in currentDetailedSeasonData?.episodes"
 											:key="episode.UUID"
@@ -430,11 +482,25 @@ const authStore = useAuthStore();
 const indexStore = useIndexStore();
 const playlistStore = usePlaylistStore();
 
+const initialEpisodeUUID = (Array.isArray(route.query.episode) ? route.query.episode[0] : route.query.episode) || null;
+const initialMovieUUID = (Array.isArray(route.query.movie) ? route.query.movie[0] : route.query.movie) || null;
+const initialSeasonUUID = (Array.isArray(route.query.season) ? route.query.season[0] : route.query.season) || null;
+
 //This reliably works evene when spaming the page transitions
 if (authStore.loggedIn) {
-	await Promise.all([indexStore.loadDetailedSeasonInfo(route.params.SID as string), indexStore.loadWatchHistory(route.params.SID as string)]);
+	await Promise.all([
+		indexStore.loadWatchOverview(route.params.SID as string, {
+			episodeUUID: initialEpisodeUUID,
+			seasonUUID: initialSeasonUUID,
+		}),
+		indexStore.loadWatchHistory(route.params.SID as string),
+		indexStore.loadSeasonProgress(route.params.SID as string),
+	]);
 } else {
-	await indexStore.loadDetailedSeasonInfo(route.params.SID as string);
+	await indexStore.loadWatchOverview(route.params.SID as string, {
+		episodeUUID: initialEpisodeUUID,
+		seasonUUID: initialSeasonUUID,
+	});
 }
 
 //This has some race conditions i dont know how to fix
@@ -548,16 +614,89 @@ const hasMovies = computed(() => series.value?.movies && series.value.movies.len
 //Check the frontendSeries and the Detailed Series for is disabled cause sometimes the caching is a little weird
 const isDisabled = computed(() => series.value?.infos.disabled || indexStore.detailedSerie?.infos.disabled);
 
+const currentMovieUUID = ref<string | null>(initialMovieUUID);
+const currentEpisodeUUID = ref<string | null>(initialEpisodeUUID);
+
+indexStore.setSelectedWatchableEntityUUID(currentEpisodeUUID.value || currentMovieUUID.value);
+
+const selectedEpisodeSeasonUUID = indexStore.selectedEntity?.UUID.startsWith('EP-')
+	? (indexStore.selectedEntity as DetailedEpisode).season_UUID
+	: null;
+
+const selectedSeason = ref(
+	selectedEpisodeSeasonUUID || initialSeasonUUID || series.value?.seasons?.[0]?.UUID || '',
+);
+
 const currentDetailedSeasonData = computed(() => {
 	return indexStore.detailedSeasons.find((s) => s.UUID === selectedSeason.value);
 });
 
-const currentMovieUUID = ref<string | null>((route.query.movie as string) || null);
-const currentEpisodeUUID = ref<string | null>((route.query.episode as string) || null);
+const isCurrentSeasonLoading = computed(() => {
+	return currentDetailedSeasonData.value == undefined && Boolean(indexStore.seasonPromises[selectedSeason.value]);
+});
 
-indexStore.setSelectedWatchableEntityUUID(currentEpisodeUUID.value || currentMovieUUID.value);
+const currentSeasonError = computed(() => {
+	return currentDetailedSeasonData.value == undefined && Boolean(indexStore.seasonErrors[selectedSeason.value]);
+});
 
-const selectedSeason = ref((indexStore.selectedEntity as DetailedEpisode)?.season_UUID || series.value?.seasons?.[0]?.UUID || '');
+const selectedSeasonIndex = computed(() => {
+	const seasons = indexStore.detailedSerie?.seasons ?? series.value?.seasons ?? [];
+	return seasons.find((season) => season.UUID === selectedSeason.value)?.season_IDX ?? '…';
+});
+
+const prefetchSeason = (seasonUUID: string) => {
+	if (!import.meta.client) return;
+	if (!series.value || !seasonUUID || seasonUUID === selectedSeason.value) return;
+	indexStore.prefetchSeason(series.value.UUID, seasonUUID);
+};
+
+const prefetchAdjacentSeasons = () => {
+	if (!import.meta.client) return;
+	if (!series.value) return;
+	const seasons = indexStore.detailedSerie?.seasons ?? series.value.seasons ?? [];
+	const currentIndex = seasons.findIndex((season) => season.UUID === selectedSeason.value);
+	if (currentIndex === -1 || seasons.length < 2) return;
+
+	for (const adjacentIndex of [currentIndex - 1, currentIndex + 1]) {
+		if (adjacentIndex < 0 || adjacentIndex >= seasons.length) continue;
+		indexStore.prefetchSeason(series.value.UUID, seasons[adjacentIndex]!.UUID);
+	}
+};
+
+const retryCurrentSeason = async () => {
+	if (!series.value || !selectedSeason.value) return;
+	await indexStore.ensureSeasonLoaded(series.value.UUID, selectedSeason.value);
+	prefetchAdjacentSeasons();
+};
+
+watch(
+	selectedSeason,
+	async (seasonUUID) => {
+		if (!seasonUUID || !series.value) return;
+		await indexStore.ensureSeasonLoaded(series.value.UUID, seasonUUID);
+		prefetchAdjacentSeasons();
+	},
+	{ immediate: true },
+);
+
+// After a socket-driven overview reload the selected season may no longer be
+// part of the eagerly loaded set. Make sure it gets hydrated again.
+watch(
+	() => indexStore.detailedSerie,
+	async () => {
+		if (!series.value || !selectedSeason.value) return;
+		await indexStore.ensureSeasonLoaded(series.value.UUID, selectedSeason.value);
+		prefetchAdjacentSeasons();
+	},
+);
+
+watch(
+	() => route.query.season,
+	(newSeasonUUID) => {
+		const raw = Array.isArray(newSeasonUUID) ? newSeasonUUID[0] : newSeasonUUID;
+		if (raw && raw !== selectedSeason.value) selectedSeason.value = raw;
+	},
+);
 
 useSeoMeta({
 	title: computed(() => series.value?.title || ''),
@@ -843,14 +982,18 @@ const isCurrentMovie = (movieUUID: string) => {
 
 watch(
 	() => route.query.episode,
-	(newUUID) => {
+	async (newUUID) => {
 		const raw = Array.isArray(newUUID) ? newUUID[0] : newUUID;
 		const episodeUUID = raw || null;
 		if (episodeUUID === currentEpisodeUUID.value) return;
 		currentEpisodeUUID.value = episodeUUID;
 		if (episodeUUID) {
 			currentMovieUUID.value = null;
-			const season = indexStore.detailedSeasons.find((s) => s.episodes.some((e) => e.UUID === episodeUUID));
+			let season = indexStore.detailedSeasons.find((s) => s.episodes.some((e) => e.UUID === episodeUUID));
+			if (!season && series.value) {
+				await indexStore.loadWatchOverview(series.value.UUID, { episodeUUID });
+				season = indexStore.detailedSeasons.find((s) => s.episodes.some((e) => e.UUID === episodeUUID));
+			}
 			if (season) selectedSeason.value = season.UUID;
 			activeTab.value = 'seasons';
 		}
@@ -927,25 +1070,72 @@ const switchTo = async (vel: number, autoplay?: boolean) => {
 		const arr = indexStore.detailedMovies;
 		const index = arr.findIndex((x) => x.UUID === currentMovieUUID.value);
 		if (index === -1) return; // current movie is not in the list — nothing to switch to
-		const { idxptr, value } = singleDimSwitcher(arr, index, vel);
+		const { value } = singleDimSwitcher(arr, index, vel);
 		if (value == undefined) return;
-		// currentMovieUUID.value = value.UUID;
 		await handleMovieClick(value.UUID, autoplay);
-	} else {
-		const arr = indexStore.detailedSeasons.map((x) => x.episodes);
-		const seasonIndexPtr = arr.findIndex((x) => x.find((y) => y.UUID === currentEpisodeUUID.value));
-		const episodeIndexPtr = seasonIndexPtr !== -1 ? arr[seasonIndexPtr]!.findIndex((x) => x.UUID === currentEpisodeUUID.value) : -1;
-		// A missing episode would crash the switcher on `arr[-1]!` — bail out.
-		if (seasonIndexPtr === -1 || episodeIndexPtr === -1) {
-			console.warn('switchTo — current episode not found in seasons:', currentEpisodeUUID.value);
-			return;
-		}
-		const { arrptr, idxptr, value } = multiDimSwitcher(arr, seasonIndexPtr, episodeIndexPtr, vel);
-		if (value == undefined) return;
-		selectedSeason.value = value.season_UUID;
-		await handleEpisodeClick(value.UUID, autoplay);
-		// currentEpisodeUUID.value = value.UUID;
-		// selectedSeason.value = arr[arrptr]![idxptr]!.season_UUID;
+		return;
+	}
+
+	if (!series.value || !currentEpisodeUUID.value) return;
+
+	const seasons = indexStore.detailedSerie?.seasons ?? series.value.seasons ?? [];
+	if (seasons.length === 0) return;
+
+	// The selected season can differ from the season of the video that is
+	// currently playing (for example while browsing another season). Follow the
+	// playing episode so next/previous keeps the old multi-season semantics.
+	let currentSeason = indexStore.detailedSeasons.find((season) =>
+		season.episodes.some((episode) => episode.UUID === currentEpisodeUUID.value),
+	);
+	if (!currentSeason) {
+		currentSeason = currentDetailedSeasonData.value;
+	}
+	if (!currentSeason) {
+		currentSeason = (await indexStore.ensureSeasonLoaded(series.value.UUID, selectedSeason.value)) ?? undefined;
+	}
+	if (!currentSeason) {
+		console.warn('switchTo — current season is not loaded:', selectedSeason.value);
+		return;
+	}
+
+	const currentSeasonIndex = seasons.findIndex((season) => season.UUID === currentSeason.UUID);
+	const currentEpisodeIndex = currentSeason.episodes.findIndex((episode) => episode.UUID === currentEpisodeUUID.value);
+	if (currentSeasonIndex === -1 || currentEpisodeIndex === -1) {
+		console.warn('switchTo — current episode not found in loaded season:', currentEpisodeUUID.value);
+		return;
+	}
+
+	const nextEpisodeIndex = currentEpisodeIndex + vel;
+	if (nextEpisodeIndex >= 0 && nextEpisodeIndex < currentSeason.episodes.length) {
+		await handleEpisodeClick(currentSeason.episodes[nextEpisodeIndex]!.UUID, autoplay);
+		return;
+	}
+
+	// Cross the season boundary. Seasons are lazy-loaded, so ask for the next
+	// non-empty season before switching and let the selectedSeason watcher take
+	// over if the request is still in flight.
+	const direction = vel > 0 ? 1 : -1;
+	for (let attempt = 1; attempt <= seasons.length; attempt++) {
+		const nextSeasonIndex = (currentSeasonIndex + direction * attempt + seasons.length) % seasons.length;
+		const nextSeasonMetadata = seasons[nextSeasonIndex];
+		if (!nextSeasonMetadata) continue;
+
+		const metadataEpisodeCount = Array.isArray(nextSeasonMetadata.episodes)
+			? nextSeasonMetadata.episodes.length
+			: nextSeasonMetadata.episodes;
+		if (metadataEpisodeCount <= 0) continue;
+
+		const nextSeason = await indexStore.ensureSeasonLoaded(series.value.UUID, nextSeasonMetadata.UUID);
+		if (!nextSeason || nextSeason.episodes.length === 0) continue;
+
+		const nextEpisode = direction > 0
+			? nextSeason.episodes[0]
+			: nextSeason.episodes[nextSeason.episodes.length - 1];
+		if (!nextEpisode) continue;
+
+		selectedSeason.value = nextSeason.UUID;
+		await handleEpisodeClick(nextEpisode.UUID, autoplay);
+		return;
 	}
 };
 
@@ -968,6 +1158,7 @@ const handleMarkSeasonWatched = async (watched: boolean) => {
 	if (seasonUUID == undefined) return;
 
 	await indexStore.markSeasonWatched(seasonUUID, watched);
+	if (series.value) await indexStore.loadSeasonProgress(series.value.UUID);
 };
 
 const handleMarkMoviesWatched = async (watched: boolean) => {
