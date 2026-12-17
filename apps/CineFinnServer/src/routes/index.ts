@@ -311,6 +311,8 @@ const newCoverSchema = z.object({
     imageUrl: z.url(),
 });
 
+const checkForUpdatesDeduplication: Map<String, Promise<CheckForUpdatesOutput>> = new Map();
+
 const router = new Hono()
     .get('/', authMiddleware, cachingMiddleware(undetailedIndexStorage, (c) => 'undetailedIndex'), async (c) => {
         const result = await getFrontEndSeries();
@@ -370,8 +372,9 @@ const router = new Hono()
             return c.json({ error: 'Scraper Socket not found' }, 500);
         }
 
-        const { data: output, error } = await tryCatch(() => {
-            return new Promise<CheckForUpdatesOutput>((resolve, reject) => {
+        let awaitPromise: Promise<CheckForUpdatesOutput>;
+        if (!checkForUpdatesDeduplication.has(serieUUID)) {
+            const awaitPromise = new Promise<CheckForUpdatesOutput>((resolve, reject) => {
                 scraperSocket.timeout(1000 * 60 * 10).emit('checkSerieForUpdates', serieUUID, (err, output) => {
                     if (err) {
                         reject(err);
@@ -384,7 +387,13 @@ const router = new Hono()
                     resolve(output);
                 });
             });
-        });
+            checkForUpdatesDeduplication.set(serieUUID, awaitPromise);
+        } else {
+            awaitPromise = checkForUpdatesDeduplication.get(serieUUID)!;
+        }
+
+
+        const { data: output, error } = await tryCatch(() => awaitPromise);
 
         if (error) {
             console.log('Error checking for updates', error);
