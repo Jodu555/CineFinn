@@ -6,47 +6,40 @@ import type { AniworldCalendarEntry, Calendar } from '@cinefinn/types';
 
 
 async function getAniworldCalendar(): Promise<AniworldCalendarEntry[]> {
-    const response = await axios.get('https://aniworld.to/neue-episoden');
+    const response = await axios.get('https://aniworld.to/');
     const { document } = new jsdom.JSDOM(response.data).window;
 
-    const newEpisodeList = document.querySelector('div.newEpisodeList');
+    const latestEpisodes = document.querySelector('section#latest-episodes');
 
-    const newEpisodes = [...document.querySelectorAll('div.row > div.col-md-12')].map(x => {
-        const href = x.querySelector('a')?.getAttribute('href');
-        const title = x.querySelector('strong')?.textContent;
-        const marker = x.querySelector('span.listTag')?.textContent;
-        const releasedAt = x.querySelector('span.elementFloatRight')?.textContent;
-        if (href == undefined || title == undefined || marker == undefined || releasedAt == undefined) {
-            console.log('No href or title found', { href, title, marker, releasedAt });
+    const newEpisodes = [...latestEpisodes!.querySelectorAll('a.le2__row')].map(x => {
+        const href = x.getAttribute('href');
+        const title = x.querySelector('span.le2__name-text')?.textContent.trim();
+        if (href == undefined || title == undefined) {
+            console.log('No href or title found', { href, title });
             return null;
         }
-        const filmID = href.includes('/filme/film-') ? href.split('/filme/film-')[1] : null;
 
-        let season = null;
-        let episode = null;
-        if (filmID == null) {
-            season = href.split('/staffel-')[1].split('/episode-')[0];
-            episode = href.split('/episode-')[1];
-        }
+        const season = href.split('/staffel-')[1].split('/episode-')[0];
+        const episode = href.split('/episode-')[1];
 
-        const serieSlug = href.split('/')[3];
+
+        const serieSlug = href.split('/')[2];
+
+        const filmID = season === '0' ? episode : null;
 
         return {
             type: 'aniworld',
             href,
             title,
-            additionalInfo: {
-                marker,
-                releasedAt,
-            },
             parsed: {
                 filmID,
-                season,
-                episode,
+                season: filmID == null ? season : null,
+                episode: filmID == null ? episode : null,
                 serieSlug
             }
         } satisfies AniworldCalendarEntry;
     }).filter(x => x != null);
+
     return newEpisodes;
 
 }
