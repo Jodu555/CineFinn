@@ -93,7 +93,7 @@ export const app = new Hono({
     .route('/previewImages', previewImagesRouter)
     .route('/recommendations', recommendationRouter)
     .route('/franchise', franchiseRouter)
-    .route('/video', calendarRouter)
+    .route('/calendar', calendarRouter)
     .route('/video', videoRouter);
 
 export type definedSocket = Socket<AnythingToServerEvents, ServerToAnythingEvents, InterServerEvents, SocketData<Account | (Account & timestamped)>>;
