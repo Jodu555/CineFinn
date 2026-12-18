@@ -274,7 +274,7 @@ const franchiseCarouselConfig = {
 };
 
 const serieCarouselConfig = {
-	itemsToShow: 1,
+	itemsToShow: 2,
 	snapAlign: 'center',
 	pauseAutoplayOnHover: true,
 	// autoplay: 1000 * 1,
@@ -282,8 +282,7 @@ const serieCarouselConfig = {
 	wrapAround: true,
 	gap: 15,
 	breakpoints: {
-		450: { itemsToShow: 1.4, snapAlign: 'center' },
-		600: { itemsToShow: 1.8, snapAlign: 'center' },
+		350: { itemsToShow: 2.5, snapAlign: 'center' },
 		900: { itemsToShow: 3, snapAlign: 'center' },
 		1224: { itemsToShow: 4.4, snapAlign: 'start' },
 		1600: { itemsToShow: 5.5, snapAlign: 'start' },
