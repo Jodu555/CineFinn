@@ -74,7 +74,10 @@ export const useHomeStore = defineStore('home', {
             if (items == undefined || items == null) return;
             items = items.filter(x => Boolean(x));
             if (items.length == 0) return
-            this.recommendations = [...this.recommendations, ...items].sort((a, b) => a.order - b.order);
+            const newIds = new Set(...items.map(x => x.id));
+            //If we get to the point where we send duplicate carousels. Filter the old ones out just in case of stale data.
+            //Otherwise we have like 10 of the same carousel
+            this.recommendations = [...this.recommendations.filter(x => !newIds.has(x.id)), ...items].sort((a, b) => a.order - b.order);
         }
     }
 })
