@@ -46,9 +46,9 @@
 				</thead>
 				<tbody v-auto-animate>
 					<tr
-						v-for="serie in indexStore.series.filter(
-							(x) => x.title.toLowerCase().includes(searchTerm.toLowerCase()) || x.UUID.toLowerCase().startsWith(searchTerm.toLowerCase()),
-						)"
+						v-for="serie in indexStore.series
+							.filter((x) => x.title.toLowerCase().includes(searchTerm.toLowerCase()) || x.UUID.toLowerCase().startsWith(searchTerm.toLowerCase()))
+							.splice(0, props.maxSeriesItemsToShow || 25)"
 					>
 						<td scope="row">{{ serie.UUID }}</td>
 						<td>{{ serie.title }}</td>
@@ -161,6 +161,7 @@ const adminStore = useAdminStore();
 
 const props = defineProps<{
 	modelValue: boolean;
+	maxSeriesItemsToShow: number;
 }>();
 
 const emit = defineEmits<{

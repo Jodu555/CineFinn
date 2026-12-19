@@ -36,7 +36,7 @@
 				</table>
 			</div>
 		</Modal>
-		<ManualMovingItemCreationModal v-model="toggleShowManualMovingItemCreationModal" />
+		<ManualMovingItemCreationModal :max-series-items-to-show="MAX_SERIES_ITEMS_TO_SHOW" v-model="toggleShowManualMovingItemCreationModal" />
 		<h2 class="text-center">SubSystems</h2>
 		<div v-if="loading" class="d-flex justify-content-center">
 			<div class="spinner-border" role="status">
@@ -190,6 +190,8 @@ import type { DiskStats } from '@cinefinn/types/socket';
 import ManualMovingItemCreationModal from '~/components/ManualMovingItemCreationModal.vue';
 import Modal from '~/components/Modal.vue';
 
+const MAX_SERIES_ITEMS_TO_SHOW = 25;
+
 definePageMeta({
 	middleware: 'auth',
 });
@@ -219,7 +221,7 @@ function showSeriesModal(subSystem: string) {
 }
 
 function getSeriesList(seriesIDs: string[]) {
-	return seriesIDs.map((id) => indexStore.seriesById.get(id));
+	return seriesIDs.map((id) => indexStore.seriesById.get(id)).slice(0, MAX_SERIES_ITEMS_TO_SHOW);
 }
 
 function isSubSystemOnline(subID: string) {
