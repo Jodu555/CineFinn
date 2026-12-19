@@ -22,8 +22,13 @@
 		<!-- <AddToPlaylistDialog :content-id="5" content-title="Test"></AddToPlaylistDialog> -->
 
 		<main class="container py-4">
+			<div v-if="playlistStore.error && !modalOpen" class="alert alert-danger" role="alert">
+				{{ playlistStore.error }}
+				<button class="btn btn-link alert-link p-0" @click="playlistStore.loadPlaylists(true)">Reload playlists</button>
+			</div>
+
 			<!-- Empty State -->
-			<div v-if="playlists.length === 0" class="text-center py-5">
+			<div v-if="playlists.length === 0 && !playlistStore.loading && !playlistStore.error" class="text-center py-5">
 				<div
 					class="bg-secondary bg-opacity-10 rounded-circle d-inline-flex align-items-center justify-content-center mb-4"
 					style="width: 96px; height: 96px"
@@ -39,7 +44,7 @@
 			</div>
 
 			<!-- Playlists Grid -->
-			<div v-else class="row g-4">
+			<div v-else-if="playlists.length" class="row g-4">
 				<!-- Playlists List -->
 				<div class="col-lg-4">
 					<h2 class="h5 fw-semibold mb-3">All Playlists ({{ playlists.length }})</h2>
@@ -121,6 +126,7 @@
 						<button type="button" class="btn-close" @click="createDialogOpen = false"></button>
 					</div>
 					<div class="modal-body">
+						<div v-if="playlistStore.error" class="alert alert-danger" role="alert">{{ playlistStore.error }}</div>
 						<div class="mb-3">
 							<label for="new-playlist-name" class="form-label">Playlist Name</label>
 							<input id="new-playlist-name" v-model="newPlaylistName" type="text" class="form-control" placeholder="My Awesome Playlist" />
@@ -135,7 +141,7 @@
 								placeholder="A collection of my favorite shows..."
 							></textarea>
 						</div>
-						<button class="btn btn-primary w-100" :disabled="!newPlaylistName.trim()" @click="handleCreatePlaylist">Create Playlist</button>
+						<button class="btn btn-primary w-100" :disabled="playlistStore.loading || !newPlaylistName.trim()" @click="handleCreatePlaylist">Create Playlist</button>
 					</div>
 				</div>
 			</div>
@@ -153,6 +159,7 @@
 						<button type="button" class="btn-close" @click="editingPlaylist = null"></button>
 					</div>
 					<div class="modal-body">
+						<div v-if="playlistStore.error" class="alert alert-danger" role="alert">{{ playlistStore.error }}</div>
 						<div class="mb-3">
 							<label for="edit-playlist-name" class="form-label">Playlist Name</label>
 							<input id="edit-playlist-name" v-model="editingPlaylist.name" type="text" class="form-control" />
@@ -161,7 +168,7 @@
 							<label for="edit-playlist-description" class="form-label">Description</label>
 							<textarea id="edit-playlist-description" v-model="editingPlaylist.description" class="form-control" rows="3"></textarea>
 						</div>
-						<button class="btn btn-primary w-100" :disabled="!editingPlaylist.name.trim()" @click="handleUpdatePlaylist">Save Changes</button>
+						<button class="btn btn-primary w-100" :disabled="playlistStore.loading || !editingPlaylist.name.trim()" @click="handleUpdatePlaylist">Save Changes</button>
 					</div>
 				</div>
 			</div>
@@ -176,24 +183,25 @@
 						<button type="button" class="btn-close" @click="deletePlaylistId = null"></button>
 					</div>
 					<div class="modal-body">
+						<div v-if="playlistStore.error" class="alert alert-danger" role="alert">{{ playlistStore.error }}</div>
 						<p class="text-muted">This action cannot be undone. This will permanently delete your playlist and remove all items from it.</p>
 					</div>
 					<div class="modal-footer">
 						<button type="button" class="btn btn-secondary" @click="deletePlaylistId = null">Cancel</button>
-						<button type="button" class="btn btn-danger" @click="handleDeletePlaylist">Delete</button>
+						<button type="button" class="btn btn-danger" :disabled="playlistStore.loading" @click="handleDeletePlaylist">Delete</button>
 					</div>
 				</div>
 			</div>
 		</div>
 
 		<!-- Modal Backdrop -->
-		<div v-if="createDialogOpen || editingPlaylist || deletePlaylistId" class="modal-backdrop fade show" @click="closeAllModals"></div>
+		<div v-if="modalOpen" class="modal-backdrop fade show" @click="closeAllModals"></div>
 	</div>
 </template>
 
 <script setup lang="ts">
 import type { FrontendPlaylist, FrontendSeries } from '@cinefinn/types';
-import { ref, onMounted } from 'vue';
+import { ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import LandingSeriesCard from '~/components/LandingSeriesCard.vue';
 
@@ -218,10 +226,16 @@ const deletePlaylistId = ref<string | null>(null);
 const createDialogOpen = ref(false);
 const newPlaylistName = ref('');
 const newPlaylistDescription = ref('');
+const modalOpen = computed(() => !!(createDialogOpen.value || editingPlaylist.value || deletePlaylistId.value));
+
+watch(modalOpen, (open) => {
+	if (open) playlistStore.error = '';
+});
 
 const handleCreatePlaylist = async () => {
 	if (!newPlaylistName.value.trim()) return;
-	await playlistStore.createPlaylist(newPlaylistName.value, newPlaylistDescription.value);
+	const created = await playlistStore.createPlaylist(newPlaylistName.value, newPlaylistDescription.value);
+	if (!created) return;
 	newPlaylistName.value = '';
 	newPlaylistDescription.value = '';
 	createDialogOpen.value = false;
@@ -229,20 +243,23 @@ const handleCreatePlaylist = async () => {
 
 const handleUpdatePlaylist = async () => {
 	if (!editingPlaylist.value || !editingPlaylist.value.name.trim()) return;
-	await playlistStore.updatePlaylist(editingPlaylist.value.UUID, {
+	const updated = await playlistStore.updatePlaylist(editingPlaylist.value.UUID, {
 		name: editingPlaylist.value.name,
 		description: editingPlaylist.value.description,
 	});
+	if (!updated) return;
 	editingPlaylist.value = null;
 };
 
 const handleDeletePlaylist = async () => {
-	if (!deletePlaylistId.value) return;
+	const id = deletePlaylistId.value;
+	if (!id) return;
+	const deleted = await playlistStore.deletePlaylist(id);
+	if (!deleted) return;
 
-	if (selectedPlaylist.value?.UUID === deletePlaylistId.value) {
+	if (selectedPlaylistUUID.value === id) {
 		selectedPlaylistUUID.value = '';
 	}
-	await playlistStore.deletePlaylist(deletePlaylistId.value);
 	deletePlaylistId.value = null;
 };
 

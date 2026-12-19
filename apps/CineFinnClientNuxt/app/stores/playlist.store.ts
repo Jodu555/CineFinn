@@ -1,87 +1,74 @@
 import type { FrontendPlaylist } from '@cinefinn/types/models/playlist';
+import { tryCatch } from '@cinefinn/utilities/tryCatch';
+import type { FetchError } from 'ofetch';
 import { defineStore } from 'pinia';
 
+type PlaylistDetails = Pick<FrontendPlaylist, 'name' | 'description'>;
+type PlaylistError = FetchError<string | { message: string }>;
+const tryFetch = tryCatch.withError<PlaylistError>();
+
+function getErrorMessage(error: PlaylistError) {
+    const message = typeof error.data === 'string' ? error.data : error.data?.message;
+    return message || error.message || 'The playlist request failed.';
+}
 
 export const usePlaylistStore = defineStore('playlist', {
     state: () => ({
         loading: false,
+        error: '',
         playlists: [] as FrontendPlaylist[],
     }),
     actions: {
-        async loadPlaylists(noloading = false) {
-            noloading && (this.loading = true);
-            const response = await $fetch<FrontendPlaylist[]>(useAPIURL() + '/playlists', {
+        async loadPlaylists(showLoading = false) {
+            this.error = '';
+            if (showLoading) this.loading = true;
+            const { data, error } = await tryFetch(() => $fetch<FrontendPlaylist[]>(useAPIURL() + '/playlists', {
                 headers: {
                     'auth-token': useAuthStore().authToken || '',
                 },
-            });
-            this.playlists = response;
-            noloading && (this.loading = false);
+            }));
+            if (showLoading) this.loading = false;
+            if (error) {
+                this.error = getErrorMessage(error);
+                return;
+            }
+            this.playlists = data;
         },
-        async createPlaylist(name: string, description: string) {
+        async mutatePlaylist<T = { message: string }>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: PlaylistDetails) {
+            this.error = '';
             this.loading = true;
-            const response = await $fetch<{ message: string, playlistUUID: string; }>(useAPIURL() + '/playlists', {
-                method: 'POST',
+            const { data, error } = await tryFetch(() => $fetch<T>(useAPIURL() + '/playlists' + path, {
+                method,
                 headers: {
                     'auth-token': useAuthStore().authToken,
                 },
-                body: JSON.stringify({
-                    name,
-                    description,
-                }),
-            });
-            await this.loadPlaylists();
+                body: JSON.stringify(body),
+            }));
+            if (error) {
+                this.error = getErrorMessage(error);
+            } else {
+                await this.loadPlaylists();
+                if (this.error) {
+                    this.error = `Changes saved, but playlists could not be refreshed: ${this.error}`;
+                }
+            }
             this.loading = false;
-            return response;
+            return data;
         },
-        async updatePlaylist(id: string, body: { name: string, description: string; }) {
-            this.loading = true;
-            const response = await $fetch<FrontendPlaylist>(useAPIURL() + '/playlists/' + id, {
-                method: 'PUT',
-                headers: {
-                    'auth-token': useAuthStore().authToken,
-                },
-                body: JSON.stringify({
-                    name: body.name,
-                    description: body.description,
-                }),
-            });
-            await this.loadPlaylists();
-            this.loading = false;
+        createPlaylist(name: string, description: string) {
+            return this.mutatePlaylist<{ message: string; playlistUUID: string }>('POST', '', { name, description });
         },
-        async deletePlaylist(id: string) {
-            this.loading = true;
-            const response = await $fetch<FrontendPlaylist>(useAPIURL() + '/playlists/' + id, {
-                method: 'DELETE',
-                headers: {
-                    'auth-token': useAuthStore().authToken,
-                },
-            });
-            await this.loadPlaylists();
-            this.loading = false;
+        updatePlaylist(id: string, { name, description }: PlaylistDetails) {
+            return this.mutatePlaylist('PUT', `/${id}`, { name, description });
         },
-
-        async addToPlaylist(playlistUUID: string, itemUUID: string) {
-            this.loading = true;
-            const response = await $fetch<FrontendPlaylist>(useAPIURL() + '/playlists/' + playlistUUID + '/' + itemUUID, {
-                method: 'PUT',
-                headers: {
-                    'auth-token': useAuthStore().authToken,
-                },
-            });
-            await this.loadPlaylists();
-            this.loading = false;
+        deletePlaylist(id: string) {
+            return this.mutatePlaylist('DELETE', `/${id}`);
         },
-        async removeFromPlaylist(playlistUUID: string, itemUUID: string) {
-            this.loading = true;
-            const response = await $fetch<FrontendPlaylist>(useAPIURL() + '/playlists/' + playlistUUID + '/' + itemUUID, {
-                method: 'DELETE',
-                headers: {
-                    'auth-token': useAuthStore().authToken,
-                },
-            });
-            await this.loadPlaylists();
-            this.loading = false;
+        addToPlaylist(playlistUUID: string, itemUUID: string) {
+            return this.mutatePlaylist('PUT', `/${playlistUUID}/${itemUUID}`);
+        },
+        removeFromPlaylist(playlistUUID: string, itemUUID: string) {
+            return this.mutatePlaylist('DELETE', `/${playlistUUID}/${itemUUID}`);
         },
     }
 });

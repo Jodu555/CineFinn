@@ -26,6 +26,11 @@
                                 <button type="button" class="btn-close" @click="closeModal"></button>
                             </div>
                             <div class="modal-body">
+                                <div v-if="playlistStore.error" class="alert alert-danger" role="alert">
+                                    {{ playlistStore.error }}
+                                    <button v-if="!showCreateForm" class="btn btn-link alert-link p-0"
+                                        @click="playlistStore.loadPlaylists(true)">Reload playlists</button>
+                                </div>
                                 <div v-if="playlistStore.loading"
                                     class="d-flex justify-content-center align-items-center mb-3">
                                     <div class="spinner-border text-primary spinner-border" role="status">
@@ -37,7 +42,7 @@
                                 <div v-if="!showCreateForm">
                                     <div class="playlist-scroll-area mb-3" style="max-height: 320px; overflow-y: auto">
                                         <!-- Empty State -->
-                                        <div v-if="playlists.length === 0" class="text-center py-5">
+                                        <div v-if="playlists.length === 0 && !playlistStore.loading && !playlistStore.error" class="text-center py-5">
                                             <p class="text-muted small">No playlists yet. Create your first one!</p>
                                         </div>
 
@@ -53,6 +58,7 @@
                                                 </div>
                                                 <button class="btn btn-sm"
                                                     :class="isInPlaylist(playlist.UUID, itemUUID) ? 'btn-primary' : 'btn-outline-primary'"
+                                                    :disabled="playlistStore.loading"
                                                     @click="handleTogglePlaylist(playlist.UUID, itemUUID)">
                                                     <template>
 
@@ -89,7 +95,7 @@
                                     </div>
 
                                     <div class="d-flex gap-2">
-                                        <button class="btn btn-primary flex-grow-1" :disabled="!newPlaylistName.trim()"
+                                        <button class="btn btn-primary flex-grow-1" :disabled="playlistStore.loading || !newPlaylistName.trim()"
                                             @click="handleCreatePlaylist">
                                             Create & Add
                                         </button>
@@ -144,8 +150,9 @@ const newPlaylistDescription = ref('');
 const handleCreatePlaylist = async () => {
     if (!newPlaylistName.value.trim()) return;
 
-    const { playlistUUID } = await playlistStore.createPlaylist(newPlaylistName.value, newPlaylistDescription.value);
-    await playlistStore.addToPlaylist(playlistUUID, props.itemUUID);
+    const playlist = await playlistStore.createPlaylist(newPlaylistName.value, newPlaylistDescription.value);
+    if (!playlist?.playlistUUID) return;
+    await playlistStore.addToPlaylist(playlist.playlistUUID, props.itemUUID);
 
     newPlaylistName.value = '';
     newPlaylistDescription.value = '';
@@ -181,7 +188,7 @@ const openModal = () => {
 // Watch for modal open/close
 watch(open, (isOpen) => {
     if (isOpen) {
-        playlistStore.loadPlaylists();
+        playlistStore.loadPlaylists(true);
         showCreateForm.value = false;
     }
 });

@@ -71,7 +71,7 @@ const router = new Hono()
         if (playlist == undefined) {
             return c.json({
                 message: 'Playlist not found',
-            });
+            }, 404);
         }
 
         await playlistsTable.update({
@@ -100,7 +100,7 @@ const router = new Hono()
         if (playlist == undefined) {
             return c.json({
                 message: 'Playlist not found',
-            });
+            }, 404);
         }
 
         await playlistsTable.delete({
@@ -137,13 +137,13 @@ const router = new Hono()
         if (playlist == undefined) {
             return c.json({
                 message: 'Playlist not found',
-            });
+            }, 404);
         }
 
         if (series == undefined) {
             return c.json({
                 message: 'Series with that UUID not found',
-            });
+            }, 404);
         }
 
         await playlistsTable.update({
@@ -174,13 +174,13 @@ const router = new Hono()
         if (playlist == undefined) {
             return c.json({
                 message: 'Playlist not found',
-            });
+            }, 404);
         }
 
         if (playlist.items.find(UUID => UUID === itemUUID) === undefined) {
             return c.json({
                 message: 'Item not found in playlist',
-            });
+            }, 404);
         }
 
         await playlistsTable.update({
