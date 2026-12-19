@@ -175,7 +175,11 @@
 									</div>
 
 									<!-- Season loading error -->
-									<div v-else-if="currentSeasonError" class="alert alert-danger d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3" role="alert">
+									<div
+										v-else-if="currentSeasonError"
+										class="alert alert-danger d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3"
+										role="alert"
+									>
 										<div>
 											<div class="fw-semibold">Could not load this season.</div>
 											<div class="small text-danger-emphasis">Check your connection and try again.</div>
@@ -373,9 +377,14 @@
 						</div>
 						<!-- TODO: Technically a series is not completely disabled if it has a WE that is on the wrong SubID so in the future we will add a check here -->
 						<div class="text-center" v-if="isDisabled">
-							<h2 class="text-danger">It Seems there is currently no video data for this Series</h2>
-							<p class="text-danger mb-0">It either got removed, or is on a node which is currently un reachable, or is currently being transcoded</p>
-							<p class="text-danger">Please check back later and if this issue persists please contact the Administrator</p>
+							<!-- <h2 class="text-danger">It Seems there is currently no video data for this Series</h2> -->
+							<h2 class="text-danger">Es sieht so aus als gäbe es aktuell keine Daten für diese Serie</h2>
+							<!-- <p class="text-danger mb-0">It either got removed, or is on a node which is currently un reachable, or is currently being transcoded</p> -->
+							<p class="text-danger mb-0">
+								Die Daten wurden entweder entfernt, sind auf einer gerade nicht erreichbaren node oder werden noch verarbeitet
+							</p>
+							<!-- <p class="text-danger">Please check back later and if this issue persists please contact the Administrator</p> -->
+							<p class="text-danger">Bitte schaue später nochmal vorbei, und falls das Problem besteht wende dich an den Adminnistrator</p>
 							<NuxtLink type="button" to="/" class="mt-3 mb-4 btn btn-outline-primary btn-lg">Go Watch something else</NuxtLink>
 						</div>
 					</div>
@@ -623,9 +632,7 @@ const selectedEpisodeSeasonUUID = indexStore.selectedEntity?.UUID.startsWith('EP
 	? (indexStore.selectedEntity as DetailedEpisode).season_UUID
 	: null;
 
-const selectedSeason = ref(
-	selectedEpisodeSeasonUUID || initialSeasonUUID || series.value?.seasons?.[0]?.UUID || '',
-);
+const selectedSeason = ref(selectedEpisodeSeasonUUID || initialSeasonUUID || series.value?.seasons?.[0]?.UUID || '');
 
 const currentDetailedSeasonData = computed(() => {
 	return indexStore.detailedSeasons.find((s) => s.UUID === selectedSeason.value);
@@ -1084,9 +1091,7 @@ const switchTo = async (vel: number, autoplay?: boolean) => {
 	// The selected season can differ from the season of the video that is
 	// currently playing (for example while browsing another season). Follow the
 	// playing episode so next/previous keeps the old multi-season semantics.
-	let currentSeason = indexStore.detailedSeasons.find((season) =>
-		season.episodes.some((episode) => episode.UUID === currentEpisodeUUID.value),
-	);
+	let currentSeason = indexStore.detailedSeasons.find((season) => season.episodes.some((episode) => episode.UUID === currentEpisodeUUID.value));
 	if (!currentSeason) {
 		currentSeason = currentDetailedSeasonData.value;
 	}
@@ -1120,17 +1125,13 @@ const switchTo = async (vel: number, autoplay?: boolean) => {
 		const nextSeasonMetadata = seasons[nextSeasonIndex];
 		if (!nextSeasonMetadata) continue;
 
-		const metadataEpisodeCount = Array.isArray(nextSeasonMetadata.episodes)
-			? nextSeasonMetadata.episodes.length
-			: nextSeasonMetadata.episodes;
+		const metadataEpisodeCount = Array.isArray(nextSeasonMetadata.episodes) ? nextSeasonMetadata.episodes.length : nextSeasonMetadata.episodes;
 		if (metadataEpisodeCount <= 0) continue;
 
 		const nextSeason = await indexStore.ensureSeasonLoaded(series.value.UUID, nextSeasonMetadata.UUID);
 		if (!nextSeason || nextSeason.episodes.length === 0) continue;
 
-		const nextEpisode = direction > 0
-			? nextSeason.episodes[0]
-			: nextSeason.episodes[nextSeason.episodes.length - 1];
+		const nextEpisode = direction > 0 ? nextSeason.episodes[0] : nextSeason.episodes[nextSeason.episodes.length - 1];
 		if (!nextEpisode) continue;
 
 		selectedSeason.value = nextSeason.UUID;
