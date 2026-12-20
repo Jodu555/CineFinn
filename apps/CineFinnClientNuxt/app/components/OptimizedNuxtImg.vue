@@ -35,7 +35,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount, watch, computed } from 'vue';
+import type { ConfiguredImageProviders } from '@nuxt/image';
+import { ref, onMounted, onBeforeUnmount, watch, computed, type PropType } from 'vue';
 
 /**
  * Props:
@@ -53,7 +54,7 @@ const props = defineProps({
 	width: { type: [String, Number], default: undefined },
 	height: { type: [String, Number], default: undefined },
 	sizes: { type: String, default: undefined },
-	provider: { type: String, default: undefined },
+	provider: { type: String as PropType<keyof ConfiguredImageProviders>, default: undefined },
 	format: { type: String, default: undefined },
 	// IntersectionObserver options
 	rootMargin: { type: String, default: '100px' }, // pre-load slightly before visible

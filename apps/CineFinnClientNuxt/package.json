@@ -22,22 +22,24 @@
 		"@fortawesome/free-solid-svg-icons": "^7.1.0",
 		"@fortawesome/vue-fontawesome": "^3.1.2",
 		"@nuxt/image": "^2.2.1",
-		"@pinia/nuxt": "0.11.2",
+		"@pinia/nuxt": "0.11.3",
 		"@types/bootstrap": "^5.2.10",
 		"@vueuse/core": "^15.0.0",
 		"bootstrap": "^5.3.8",
-		"nuxt": "^4.6.3",
+		"nuxt": "^4.7.1",
 		"nuxt-umami": "^3.2.1",
-		"pinia": "^3.0.3",
-		"socket.io-client": "^4.8.1",
+		"pinia": "^3.0.4",
+		"socket.io-client": "^4.8.4",
 		"sweetalert2": "^11.26.17",
-		"vue": "^3.5.22",
+		"vue": "^3.5.48",
 		"vue-draggable-next": "^2.3.0",
-		"vue-router": "^4.5.1",
+		"vue-router": "^5.7.6",
 		"vue3-carousel-nuxt": "1.1.6"
 	},
 	"devDependencies": {
+		"@nuxt/devtools": "^4.3.0",
 		"sass": "^1.93.2",
+		"typescript": "5.9.3",
 		"vue-tsc": "^3.4.3"
 	}
 }
