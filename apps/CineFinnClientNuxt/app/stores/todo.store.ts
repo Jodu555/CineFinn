@@ -193,7 +193,7 @@ export const useTodoStore = defineStore('todo', {
                 const imageUrl = decideImageURL(todoObject);
 
 
-                const { data: imageData, error: imageError } = await tryCatch<Promise<string>, FetchError>(
+                const { data: imageData, error: imageError } = await tryCatch.withError<FetchError>()(
                     () => $fetch<string>(useAPIURL() + `/index/${data.UUID}/cover`, {
                         method: 'POST',
                         body: JSON.stringify({

@@ -65,6 +65,7 @@ import type { QueuedPreviewImageGenerationJobData } from '@cinefinn/types';
 import { tryCatch } from '@cinefinn/utilities/tryCatch';
 import { onMounted, onUnmounted, ref } from 'vue';
 import Progress from '~/components/Progress.vue';
+import type { FetchError } from 'ofetch';
 
 const indexStore = useIndexStore();
 
@@ -100,16 +101,7 @@ const selectedTabsJobs = computed(() => {
 const jobCountToLoad = 10 ** 10;
 
 async function loadJobsForQueue(queueType: string) {
-	const { error, data } = await tryCatch<
-		Promise<{
-			queues: {
-				name: string;
-				isPaused: boolean;
-				jobs: Job[];
-			}[];
-		}>,
-		Error
-	>(() =>
+	const { error, data } = await tryCatch.withError<FetchError>()(() =>
 		$fetch<{
 			queues: {
 				name: string;
@@ -177,7 +169,7 @@ type QueueType = 'completed' | 'failed';
 const { $swal, $toast } = useNuxtApp();
 
 async function retry(queueType: QueueType = 'failed') {
-	const { error, data } = await tryCatch<Promise<unknown>, Error>(() =>
+	const { error, data } = await tryCatch.withError<FetchError>()(() =>
 		//@ts-ignore - Excessive Call depth IDK
 		$fetch(`${useAPIURL()}/bullboard/queues/previewImageQueue/retry/${queueType}`, {
 			method: 'PUT',
@@ -199,7 +191,7 @@ async function retry(queueType: QueueType = 'failed') {
 	});
 }
 async function pause() {
-	const { error, data } = await tryCatch<Promise<unknown>, Error>(() =>
+	const { error, data } = await tryCatch.withError<Error>()(() =>
 		//@ts-ignore - Excessive Call depth IDK
 		$fetch(`${useAPIURL()}/bullboard/queues/previewImageQueue/pause`, {
 			method: 'PUT',
@@ -220,7 +212,7 @@ async function pause() {
 	});
 }
 async function resume() {
-	const { error, data } = await tryCatch<Promise<unknown>, Error>(() =>
+	const { error, data } = await tryCatch.withError<FetchError>()(() =>
 		//@ts-ignore - Excessive Call depth IDK
 		$fetch(`${useAPIURL()}/bullboard/queues/previewImageQueue/resume`, {
 			method: 'PUT',
@@ -241,7 +233,7 @@ async function resume() {
 	});
 }
 async function clean(queueType: QueueType) {
-	const { error, data } = await tryCatch<Promise<unknown>, Error>(() =>
+	const { error, data } = await tryCatch.withError<Error>()(() =>
 		//@ts-ignore - Excessive Call depth IDK
 		$fetch(`${useAPIURL()}/bullboard/queues/previewImageQueue/clean/${queueType}`, {
 			method: 'PUT',

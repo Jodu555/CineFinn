@@ -86,7 +86,7 @@ export const useIndexStore = defineStore('index', {
                 this.seasonProgress = {};
             }
 
-            const { data, error } = await tryCatch<Promise<DetailedSeriesOverview | null>, Error>(async () => {
+            const { data, error } = await tryCatch.withError<FetchError>()(async () => {
                 const prefetched = this.detailedPrefetchedSeriesObj[seriesID];
                 let overview: DetailedSeriesOverview;
 
