@@ -16,40 +16,23 @@
 			</div>
 		</div>
 
-		<!-- <pre>
-            {{ todoStore.list }}
-        </pre> -->
-
-		<VueDraggableNext
-			v-model="todoStore.list"
-			@change="todoStore.onListChange"
-			class="list-group"
-			tag="ul"
-			:component-data="{
-				tag: 'ul',
-				name: !todoStore.drag ? 'flip-list' : null,
-			}"
-			v-bind="dragOptions"
-			@start="todoStore.drag = true"
-			@end="todoStore.drag = false"
-			item-key="ID"
-		>
-			<template v-for="element in todoStore.list">
-				<TodoItem
-					:element="element"
-					:minimal="todoStore.minimal"
-					:list-length="todoStore.list.length"
-					:permitted-accounts="permittedAccounts"
-					:drag="todoStore.drag"
-				/>
-			</template>
-		</VueDraggableNext>
+		<ul ref="todoList" class="list-group">
+			<TodoItem
+				v-for="element in todoStore.list"
+				:key="element.ID"
+				:element="element"
+				:minimal="todoStore.minimal"
+				:list-length="todoStore.list.length"
+				:permitted-accounts="todoStore.permittedAccounts"
+				:drag="todoStore.drag"
+			/>
+		</ul>
 	</div>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
-import { VueDraggableNext } from 'vue-draggable-next';
+import { useMediaQuery } from '@vueuse/core';
+import Sortable from 'sortablejs';
 
 definePageMeta({
 	middleware: ['auth'],
@@ -67,51 +50,35 @@ await Promise.all([
 	callOnce('loadPermittedAccounts', () => todoStore.loadPermittedAccounts(), { mode: 'navigation' }),
 ]);
 
-const permittedAccounts = computed(() => todoStore.permittedAccounts);
+const todoList = useTemplateRef('todoList');
+const disableDrag = useMediaQuery('(max-width: 579px)');
+let sortable: Sortable | undefined;
 
 onMounted(() => {
-	window.addEventListener('resize', handleWindowSizeChange);
-	handleWindowSizeChange();
-});
+	if (!todoList.value) return;
 
-onUnmounted(() => {
-	window.removeEventListener('resize', handleWindowSizeChange);
-});
-
-const handleWindowSizeChange = () => {
-	windowWidth.value = window.innerWidth;
-	if (windowWidth.value < 580) {
-	}
-};
-
-const windowWidth = ref(600);
-
-const dragOptions = computed(() => {
-	return {
+	sortable = new Sortable(todoList.value, {
 		animation: 200,
-		group: 'description',
-		disabled: windowWidth.value < 580,
+		disabled: disableDrag.value,
 		ghostClass: 'ghost',
-	};
+		onStart() {
+			todoStore.drag = true;
+		},
+		onEnd({ from, item, oldIndex, newIndex }) {
+			todoStore.drag = false;
+			if (oldIndex === undefined || newIndex === undefined || oldIndex === newIndex) return;
+
+			// Undo Sortable's DOM move so Vue can reorder the keyed rows from the store.
+			item.remove();
+			from.insertBefore(item, from.children[oldIndex] ?? null);
+			void todoStore.moveItem(oldIndex, newIndex);
+		},
+	});
+});
+
+watch(disableDrag, (disabled) => sortable?.option('disabled', disabled));
+onBeforeUnmount(() => {
+	sortable?.destroy();
+	todoStore.drag = false;
 });
 </script>
-
-<style scoped>
-/* .drag-container {
-    min-height: 200px;
-    padding: 20px;
-}
-
-.drag-item {
-    padding: 10px;
-    margin: 5px 0;
-    background: #f0f0f0;
-    border-radius: 4px;
-    cursor: move;
-    transition: background 0.2s;
-}
-
-.drag-item:hover {
-    background: #e0e0e0;
-} */
-</style>

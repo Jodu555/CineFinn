@@ -66,8 +66,13 @@ export const useTodoStore = defineStore('todo', {
             this.list.push(item);
             this.change();
         },
-        onListChange(event: any) {
-            this.change();
+        async moveItem(oldIndex: number, newIndex: number) {
+            const item = this.list[oldIndex];
+            if (!item || oldIndex === newIndex || newIndex < 0 || newIndex >= this.list.length) return;
+
+            this.list.splice(oldIndex, 1);
+            this.list.splice(newIndex, 0, item);
+            await this.change();
         },
         async change() {
             this.list = this.list.map((x, i) => {
@@ -110,21 +115,11 @@ export const useTodoStore = defineStore('todo', {
 
             // useSocket().emit('todoListUpdate', saveList);
         },
-        async moveToDoToTop(ID: string) {
-            const index = this.list.findIndex((x) => x.ID == ID);
-            const item = this.list.splice(index, 1)[0];
-            if (item == undefined)
-                return;
-            this.list.unshift(item);
-            await this.change();
+        moveToDoToTop(ID: string) {
+            return this.moveItem(this.list.findIndex((x) => x.ID === ID), 0);
         },
-        async moveToDoToBottom(ID: string) {
-            const index = this.list.findIndex((x) => x.ID == ID);
-            const item = this.list.splice(index, 1)[0];
-            if (item == undefined)
-                return;
-            this.list.push(item);
-            await this.change();
+        moveToDoToBottom(ID: string) {
+            return this.moveItem(this.list.findIndex((x) => x.ID === ID), this.list.length - 1);
         },
         async useTodo(ID: string) {
             const { $swal } = useNuxtApp();

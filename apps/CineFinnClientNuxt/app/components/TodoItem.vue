@@ -1,6 +1,6 @@
 <template>
-	<div>
-		<li class="list-group-item">
+	<li class="list-group-item">
+		<div>
 			<div class="d-flex">
 				<img
 					v-if="decideImageURL(element).length > 0 && props.minimal == false"
@@ -327,8 +327,8 @@
 			<div class="mt-2 d-flex justify-content-end">
 				<small>- {{ element.ID }}</small>
 			</div>
-		</li>
-	</div>
+		</div>
+	</li>
 </template>
 
 <script lang="ts" setup>

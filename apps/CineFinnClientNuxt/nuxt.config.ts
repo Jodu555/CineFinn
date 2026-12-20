@@ -22,7 +22,9 @@ export default defineNuxtConfig({
         css: {
             preprocessorOptions: {
                 scss: {
-                    silenceDeprecations: ['color-functions', 'global-builtin', 'import', 'color-functions']
+                    // Bootstrap 5 still uses deprecated Sass functions.
+                    quietDeps: true,
+                    silenceDeprecations: ['import'],
                 }
             }
         },
@@ -34,7 +36,7 @@ export default defineNuxtConfig({
                 '@fortawesome/fontawesome-svg-core',
                 'sweetalert2',
                 'socket.io-client',
-                'vue-draggable-next',
+                'sortablejs',
                 'bootstrap',
             ]
         },
