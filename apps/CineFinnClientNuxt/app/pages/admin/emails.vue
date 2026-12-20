@@ -24,7 +24,8 @@
 						data-bs-toggle="collapse"
 						:data-bs-target="'#collapse-' + email.UUID"
 						aria-expanded="false"
-						:aria-controls="'collapse-' + email.UUID">
+						:aria-controls="'collapse-' + email.UUID"
+					>
 						<div class="d-flex w-100 justify-content-between align-items-center">
 							<!-- Left Side: Subject -->
 							<span class="text-truncate me-3" style="max-width: 60%"> {{ email.UUID }} - {{ email.subject }} </span>
@@ -87,7 +88,8 @@
 									data-bs-toggle="tab"
 									:data-bs-target="'#html-pane-' + email.UUID"
 									type="button"
-									role="tab">
+									role="tab"
+								>
 									HTML Preview
 								</button>
 							</li>
@@ -98,7 +100,8 @@
 									data-bs-toggle="tab"
 									:data-bs-target="'#text-pane-' + email.UUID"
 									type="button"
-									role="tab">
+									role="tab"
+								>
 									Raw Text
 								</button>
 							</li>
@@ -109,7 +112,8 @@
 									data-bs-toggle="tab"
 									:data-bs-target="'#data-pane-' + email.UUID"
 									type="button"
-									role="tab">
+									role="tab"
+								>
 									Data JSON
 								</button>
 							</li>
@@ -160,12 +164,15 @@ const formatDate = (timestamp: number) => {
 	return new Date(timestamp).toLocaleString();
 };
 
-const formatData = (dataString: string) => {
+const formatData = (data: string | object) => {
+	if (typeof data !== 'string') {
+		return data;
+	}
 	try {
-		const parsed = JSON.parse(dataString);
+		const parsed = JSON.parse(data);
 		return JSON.stringify(parsed, null, 2);
 	} catch (e) {
-		return dataString;
+		return data;
 	}
 };
 
