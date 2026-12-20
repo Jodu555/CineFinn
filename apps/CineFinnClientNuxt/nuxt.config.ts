@@ -74,6 +74,7 @@ export default defineNuxtConfig({
     },
     modules: [
         '@pinia/nuxt',
+        '@nuxt/image',
         '@artmizu/nuxt-prometheus',
         'vue3-carousel-nuxt',
         '@formkit/auto-animate',
