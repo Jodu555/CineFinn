@@ -1,5 +1,7 @@
 import type { FranchiseDataExtended } from '@cinefinn/types/models/franchise';
+import { tryCatch } from '@cinefinn/utilities/tryCatch';
 import { defineStore } from 'pinia'
+import type { FetchError } from 'ofetch';
 
 export const useFranchiseStore = defineStore('franchise', {
     state: () => ({
@@ -7,7 +9,7 @@ export const useFranchiseStore = defineStore('franchise', {
     }),
     actions: {
         async loadFranchises() {
-            const { data, error } = await tryCatch<Promise<FranchiseDataExtended[]>, Error>(() => $fetch<FranchiseDataExtended[]>(`${useAPIURL()}/franchise`, {
+            const { data, error } = await tryCatch.withError<FetchError>()(() => $fetch<FranchiseDataExtended[]>(`${useAPIURL()}/franchise`, {
                 method: 'GET',
                 headers: {
                     'auth-token': useAuthStore().authToken,

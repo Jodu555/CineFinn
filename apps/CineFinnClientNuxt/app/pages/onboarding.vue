@@ -106,6 +106,7 @@
 </template>
 
 <script lang="ts" setup>
+import { tryCatch } from '@cinefinn/utilities/tryCatch';
 import type { FetchError } from 'ofetch';
 
 definePageMeta({
@@ -157,7 +158,7 @@ async function submitForm() {
 		if (!emailValid.value) return;
 
 		loading.value = true;
-		const { data, error } = await tryCatch<Promise<any>, FetchError>(() =>
+		const { data, error } = await tryCatch.withError<FetchError>()(() =>
 			$fetch<any>(useAPIURL() + '/auth/onboarding/stepOne', {
 				method: 'POST',
 				headers: {
@@ -181,7 +182,7 @@ async function submitForm() {
 		if (!verificationCodeValid.value) return;
 
 		loading.value = true;
-		const { data, error } = await tryCatch<Promise<any>, FetchError>(() =>
+		const { data, error } = await tryCatch.withError<FetchError>()(() =>
 			$fetch<Promise<any>>(useAPIURL() + '/auth/onboarding/stepTwo', {
 				method: 'POST',
 				headers: {

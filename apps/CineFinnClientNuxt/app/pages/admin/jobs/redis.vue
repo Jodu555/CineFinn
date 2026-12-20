@@ -62,6 +62,7 @@
 // import type { SerieEpisodeObject } from '@Types/classes';
 // import type { JobMeta } from '@Types/index';
 import type { QueuedPreviewImageGenerationJobData } from '@cinefinn/types';
+import { tryCatch } from '@cinefinn/utilities/tryCatch';
 import { onMounted, onUnmounted, ref } from 'vue';
 import Progress from '~/components/Progress.vue';
 

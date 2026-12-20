@@ -1,5 +1,7 @@
 import type { WatchHistory } from '@cinefinn/types';
 import type { DetailedSeason, DetailedEpisode, WatchableEntity, DetailedSeries, DetailedSeriesOverview, DetailedMovie, FrontendSeries, Season, SeasonProgress } from '@cinefinn/types/models/media';
+import { tryCatch } from '@cinefinn/utilities/tryCatch';
+import type { FetchError } from 'ofetch';
 
 /**
  * The Time delta until a new index can be loaded
@@ -47,7 +49,7 @@ export const useIndexStore = defineStore('index', {
             if (force != false && Date.now() - this.lastTimeSeriesFetched >= LOADING_INDEX_TIMEOUT) return;
 
             this.loading = true;
-            const { data, error } = await tryCatch<Promise<FrontendSeries[]>, Error>(() => $fetch<FrontendSeries[]>(`${useAPIURL()}/index`, {
+            const { data, error } = await tryCatch.withError<FetchError>()(() => $fetch<FrontendSeries[]>(`${useAPIURL()}/index`, {
                 method: 'GET',
                 headers: {
                     'auth-token': useAuthStore().authToken,
@@ -141,7 +143,7 @@ export const useIndexStore = defineStore('index', {
 
             delete this.seasonErrors[seasonUUID];
             const promise = (async (): Promise<DetailedSeason | null> => {
-                const { data: season, error } = await tryCatch<Promise<DetailedSeason>, Error>(() => $fetch<DetailedSeason>(`${useAPIURL()}/index/${seriesID}/seasons/${seasonUUID}`, {
+                const { data: season, error } = await tryCatch.withError<FetchError>()(() => $fetch<DetailedSeason>(`${useAPIURL()}/index/${seriesID}/seasons/${seasonUUID}`, {
                     method: 'GET',
                     headers: {
                         'auth-token': useAuthStore().authToken,
@@ -179,7 +181,7 @@ export const useIndexStore = defineStore('index', {
                 return;
             }
 
-            const { data, error } = await tryCatch<Promise<SeasonProgress[]>, Error>(() => $fetch<SeasonProgress[]>(`${useAPIURL()}/watch/seriesProgress/${seriesID}`, {
+            const { data, error } = await tryCatch.withError<FetchError>()(() => $fetch<SeasonProgress[]>(`${useAPIURL()}/watch/seriesProgress/${seriesID}`, {
                 method: 'GET',
                 headers: {
                     'auth-token': useAuthStore().authToken,
@@ -202,6 +204,7 @@ export const useIndexStore = defineStore('index', {
             }
             this.detailedPrefetchedSeriesObj[seriesID] = true;
             //Prefetch the lightweight watch overview, not the full series payload.
+            //TODO: Convert this to the inline trycatch
             try {
                 const serieResponse = await $fetch<DetailedSeriesOverview>(useAPIURL() + '/index/' + seriesID + '/watch', {
                     headers: {
@@ -222,6 +225,7 @@ export const useIndexStore = defineStore('index', {
 
             //Prefetch WatchHistory
             this.watchHistoryPreteched[seriesID] = true;
+            //TODO: Convert this to the inline trycatch
             try {
                 const watchHistoryresponse = await $fetch<WatchHistory[]>(`${useAPIURL()}/watch/info/${seriesID}`, {
                     method: 'GET',
@@ -242,6 +246,7 @@ export const useIndexStore = defineStore('index', {
                 this.watchHistoryPreteched = {};
                 return;
             }
+            //TODO: Convert this to the inline trycatch
             const response = await $fetch<WatchHistory[]>(`${useAPIURL()}/watch/info/${seriesID}`, {
                 method: 'GET',
                 headers: {
@@ -327,7 +332,7 @@ export const useIndexStore = defineStore('index', {
         },
         async markSeasonWatched(seasonUUID: string, watched: boolean) {
             const { $swal } = useNuxtApp();
-            const { data, error } = await tryCatch<Promise<DetailedSeason[]>, Error>(() => $fetch<DetailedSeason[]>(`${useAPIURL()}/watch/markSeason/${seasonUUID}/${watched}`, {
+            const { data, error } = await tryCatch.withError<FetchError>()(() => $fetch<DetailedSeason[]>(`${useAPIURL()}/watch/markSeason/${seasonUUID}/${watched}`, {
                 method: 'POST',
                 headers: {
                     'auth-token': useAuthStore().authToken,
@@ -347,7 +352,7 @@ export const useIndexStore = defineStore('index', {
         },
         async markMovieWatched(movieUUID: string, watched: boolean, showError: boolean = true) {
             const { $swal } = useNuxtApp();
-            const { data, error } = await tryCatch<Promise<void>, Error>(() => $fetch<void>(`${useAPIURL()}/watch/markMovie/${movieUUID}/${watched}`, {
+            const { data, error } = await tryCatch.withError<Error>()(() => $fetch<void>(`${useAPIURL()}/watch/markMovie/${movieUUID}/${watched}`, {
                 method: 'POST',
                 headers: {
                     'auth-token': useAuthStore().authToken,
@@ -386,7 +391,7 @@ export const useIndexStore = defineStore('index', {
         },
         async updateSeries(seriesID: string, series: any) {
             const { $swal } = useNuxtApp();
-            const { data, error } = await tryCatch<Promise<void>, Error>(() => $fetch<void>(`${useAPIURL()}/index/${seriesID}`, {
+            const { data, error } = await tryCatch.withError<FetchError>()(() => $fetch<void>(`${useAPIURL()}/index/${seriesID}`, {
                 method: 'PATCH',
                 body: JSON.stringify(series),
                 headers: {

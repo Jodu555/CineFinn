@@ -178,6 +178,7 @@
 </template>
 
 <script setup lang="ts">
+import { tryCatch } from '@cinefinn/utilities/tryCatch';
 
 definePageMeta({
 	middleware: 'may-auth',

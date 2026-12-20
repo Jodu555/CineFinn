@@ -76,6 +76,7 @@
 </template>
 
 <script lang="ts" setup>
+import { tryCatch } from '@cinefinn/utilities/tryCatch';
 import { onMounted, ref } from 'vue';
 
 const authStore = useAuthStore();

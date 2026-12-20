@@ -479,6 +479,7 @@ import EpisodeListViewCard from '~/components/SID/EpisodeListViewCard.vue';
 import SeasonPicker from '~/components/SID/SeasonPicker.vue';
 import SeriesInfo from '~/components/SID/SeriesInfo.vue';
 
+import { tryCatch } from '@cinefinn/utilities/tryCatch';
 const { decideSeriesImage } = useSeriesImage();
 
 definePageMeta({

@@ -145,6 +145,8 @@
 </template>
 
 <script lang="ts" setup>
+import { tryCatch } from '@cinefinn/utilities/tryCatch';
+
 useSeoMeta({
 	title: 'Cinema | Forgot Password',
 });
@@ -177,7 +179,7 @@ async function onSubmitStage1() {
 	loading.value = true;
 	error.value = '';
 
-	const { data, error: fetchError } = await tryCatch<Promise<void>, Error>(() =>
+	const { data, error: fetchError } = await tryCatch.withError<Error>()(() =>
 		$fetch<void>(useAPIURL() + '/auth/forgotPassword', {
 			method: 'POST',
 			body: JSON.stringify({ email: form.value.email }),
@@ -212,7 +214,7 @@ async function onSubmitStage2() {
 	loading.value = true;
 	error.value = '';
 
-	const { data, error: fetchError } = await tryCatch<Promise<void>, Error>(() =>
+	const { data, error: fetchError } = await tryCatch.withError<Error>()(() =>
 		$fetch<void>(useAPIURL() + '/auth/forgotPassword', {
 			method: 'PUT',
 			body: JSON.stringify({ email: form.value.email, token: form.value.resetToken }),
@@ -246,7 +248,7 @@ async function onSubmitStage3() {
 	loading.value = true;
 	error.value = '';
 
-	const { data, error: fetchError } = await tryCatch<Promise<void>, Error>(() =>
+	const { data, error: fetchError } = await tryCatch.withError<Error>()(() =>
 		$fetch<void>(useAPIURL() + '/auth/forgotPassword', {
 			method: 'PATCH',
 			body: JSON.stringify({ email: form.value.email, token: form.value.resetToken, newPassword: form.value.newPassword }),

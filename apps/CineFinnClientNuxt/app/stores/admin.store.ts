@@ -5,6 +5,7 @@ import type { IgnoranceItem, timestamped } from '@cinefinn/types/shared';
 import type { Overview, SubSystem } from '@cinefinn/types/socket';
 import type { FetchError } from 'ofetch';
 import { defineStore } from 'pinia';
+import { tryCatch } from '@cinefinn/utilities/tryCatch';
 
 
 export const useAdminStore = defineStore('admin', {
@@ -23,7 +24,7 @@ export const useAdminStore = defineStore('admin', {
     actions: {
         async loadOverview() {
             this.loading = true;
-            const { data, error } = await tryCatch<Promise<Overview>, FetchError>(() => $fetch<Overview>(useAPIURL() + '/admin/overview', {
+            const { data, error } = await tryCatch.withError<FetchError>()(() => $fetch<Overview>(useAPIURL() + '/admin/overview', {
                 method: 'GET',
                 headers: {
                     'auth-token': useAuthStore().authToken,
@@ -39,7 +40,7 @@ export const useAdminStore = defineStore('admin', {
         },
         async loadAccounts() {
             this.loading = true;
-            const { data, error } = await tryCatch<Promise<(Account & timestamped)[]>, FetchError>(() => $fetch<(Account & timestamped)[]>(useAPIURL() + '/admin/accounts', {
+            const { data, error } = await tryCatch.withError<FetchError>()(() => $fetch<(Account & timestamped)[]>(useAPIURL() + '/admin/accounts', {
                 method: 'GET',
                 headers: {
                     'auth-token': useAuthStore().authToken,
@@ -55,7 +56,7 @@ export const useAdminStore = defineStore('admin', {
         },
         async loadSubsystems() {
             this.loading = true;
-            const { data, error } = await tryCatch<Promise<SubSystem[]>, FetchError>(() => $fetch<SubSystem[]>(useAPIURL() + '/admin/subsystems', {
+            const { data, error } = await tryCatch.withError<FetchError>()(() => $fetch<SubSystem[]>(useAPIURL() + '/admin/subsystems', {
                 method: 'GET',
                 headers: {
                     'auth-token': useAuthStore().authToken,
@@ -70,7 +71,7 @@ export const useAdminStore = defineStore('admin', {
         },
         async loadMovingItems() {
             this.loading = true;
-            const { data, error } = await tryCatch<Promise<MovingItem[]>, FetchError>(() => $fetch<MovingItem[]>(useAPIURL() + '/admin/subsystems/movingItems', {
+            const { data, error } = await tryCatch.withError<FetchError>()(() => $fetch<MovingItem[]>(useAPIURL() + '/admin/subsystems/movingItems', {
                 method: 'GET',
                 headers: {
                     'auth-token': useAuthStore().authToken,
@@ -86,7 +87,7 @@ export const useAdminStore = defineStore('admin', {
         },
         async deepProcessMovingItems(itemIds: string[]) {
             itemIds.forEach(id => this.enqueuedMovingItems.add(id));
-            const { data, error } = await tryCatch<Promise<MovingItem[]>, FetchError>(() => $fetch<MovingItem[]>(useAPIURL() + '/admin/subsystems/movingItems', {
+            const { data, error } = await tryCatch.withError<FetchError>()(() => $fetch<MovingItem[]>(useAPIURL() + '/admin/subsystems/movingItems', {
                 method: 'POST',
                 headers: {
                     'auth-token': useAuthStore().authToken,
@@ -110,7 +111,7 @@ export const useAdminStore = defineStore('admin', {
             await this.deepProcessMovingItems(this.movingItems.filter((x) => x.meta.isAdditional).map((x) => x.ID));
         },
         async removeAdditionalMovingItems() {
-            const { data, error } = await tryCatch<Promise<MovingItem[]>, FetchError>(() => $fetch<MovingItem[]>(useAPIURL() + '/admin/subsystems/movingItems/additionals', {
+            const { data, error } = await tryCatch.withError<FetchError>()(() => $fetch<MovingItem[]>(useAPIURL() + '/admin/subsystems/movingItems/additionals', {
                 method: 'DELETE',
                 headers: {
                     'auth-token': useAuthStore().authToken,
@@ -130,7 +131,7 @@ export const useAdminStore = defineStore('admin', {
             }
         },
         async createAdditionalMovingItems(toSubID: string, seriesIDs: string[]) {
-            const { data, error } = await tryCatch<Promise<MovingItem[]>, FetchError>(() => $fetch<MovingItem[]>(useAPIURL() + '/admin/subsystems/movingItems', {
+            const { data, error } = await tryCatch.withError<FetchError>()(() => $fetch<MovingItem[]>(useAPIURL() + '/admin/subsystems/movingItems', {
                 method: 'PATCH',
                 headers: {
                     'auth-token': useAuthStore().authToken,
@@ -155,7 +156,7 @@ export const useAdminStore = defineStore('admin', {
         },
         async loadEmails() {
             this.loading = true;
-            const { data, error } = await tryCatch<Promise<(Email & timestamped)[]>, FetchError>(() => $fetch<(Email & timestamped)[]>(useAPIURL() + '/admin/emails', {
+            const { data, error } = await tryCatch.withError<FetchError>()(() => $fetch<(Email & timestamped)[]>(useAPIURL() + '/admin/emails', {
                 method: 'GET',
                 headers: {
                     'auth-token': useAuthStore().authToken,
@@ -171,7 +172,7 @@ export const useAdminStore = defineStore('admin', {
         },
         async loadConfig() {
             this.loading = true;
-            const { data, error } = await tryCatch<Promise<any>, FetchError>(() => $fetch<any>(useAPIURL() + '/admin/config', {
+            const { data, error } = await tryCatch.withError<FetchError>()(() => $fetch<any>(useAPIURL() + '/admin/config', {
                 method: 'GET',
                 headers: {
                     'auth-token': useAuthStore().authToken,
@@ -187,7 +188,7 @@ export const useAdminStore = defineStore('admin', {
         },
         async updateConfigValue(key: string, value: any) {
             key = key.replace('config.', '');
-            const { data, error } = await tryCatch<Promise<any>, FetchError>(() => $fetch<any>(useAPIURL() + '/admin/config', {
+            const { data, error } = await tryCatch.withError<FetchError>()(() => $fetch<any>(useAPIURL() + '/admin/config', {
                 method: 'POST',
                 headers: {
                     'auth-token': useAuthStore().authToken,
@@ -206,7 +207,7 @@ export const useAdminStore = defineStore('admin', {
         },
         async loadIgnoranceItems() {
             this.loading = true;
-            const { data, error } = await tryCatch<Promise<(IgnoranceItem & timestamped)[]>, FetchError>(() => $fetch<(IgnoranceItem & timestamped)[]>(`${useAPIURL()}/admin/ignoranceItems`, {
+            const { data, error } = await tryCatch.withError<FetchError>()(() => $fetch<(IgnoranceItem & timestamped)[]>(`${useAPIURL()}/admin/ignoranceItems`, {
                 method: 'GET',
                 headers: {
                     'auth-token': useAuthStore().authToken,
@@ -221,7 +222,7 @@ export const useAdminStore = defineStore('admin', {
             }
         },
         async createIgnoranceItem(data: IgnoranceItem) {
-            const { data: ignoranceItem, error } = await tryCatch<Promise<IgnoranceItem>, FetchError>(() => $fetch<IgnoranceItem>(`${useAPIURL()}/admin/ignoranceItems`, {
+            const { data: ignoranceItem, error } = await tryCatch.withError<FetchError>()(() => $fetch<IgnoranceItem>(`${useAPIURL()}/admin/ignoranceItems`, {
                 method: 'POST',
                 headers: {
                     'auth-token': useAuthStore().authToken,
@@ -236,7 +237,7 @@ export const useAdminStore = defineStore('admin', {
             }
         },
         async deleteIgnoranceItem(serieUUID: string) {
-            const { data, error } = await tryCatch<Promise<IgnoranceItem>, FetchError>(() => $fetch<IgnoranceItem>(`${useAPIURL()}/admin/ignoranceItems/${serieUUID}`, {
+            const { data, error } = await tryCatch.withError<FetchError>()(() => $fetch<IgnoranceItem>(`${useAPIURL()}/admin/ignoranceItems/${serieUUID}`, {
                 method: 'DELETE',
                 headers: {
                     'auth-token': useAuthStore().authToken,
@@ -262,7 +263,7 @@ export const useAdminStore = defineStore('admin', {
             this.accounts = accounts;
         },
         async invokeToolingFilenameParser(filepath: string, filename: string) {
-            const { data, error } = await tryCatch<Promise<ParsedInformation>, FetchError>(() => $fetch<ParsedInformation>(useAPIURL() + '/admin/tooling/filenameParser', {
+            const { data, error } = await tryCatch.withError<FetchError>()(() => $fetch<ParsedInformation>(useAPIURL() + '/admin/tooling/filenameParser', {
                 method: 'POST',
                 headers: {
                     'auth-token': useAuthStore().authToken,

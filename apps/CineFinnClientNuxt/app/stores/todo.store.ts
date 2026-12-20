@@ -2,6 +2,7 @@ import type { Series, SeriesInfos } from '@cinefinn/types/models/media';
 import type { TodoItem } from '@cinefinn/types/shared';
 import { defineStore } from 'pinia';
 import type { FetchError } from 'ofetch';
+import { tryCatch } from '@cinefinn/utilities/tryCatch';
 
 
 export interface permAcc {
@@ -22,7 +23,7 @@ export const useTodoStore = defineStore('todo', {
     actions: {
         async loadTodoList() {
             this.loading = true;
-            const { data: todos, error } = await tryCatch<Promise<TodoItem[]>, FetchError>(() => $fetch<TodoItem[]>(useAPIURL() + '/todo', {
+            const { data: todos, error } = await tryCatch.withError<FetchError>()(() => $fetch<TodoItem[]>(useAPIURL() + '/todo', {
                 method: 'GET',
                 headers: {
                     'auth-token': useAuthStore().authToken,
@@ -38,7 +39,7 @@ export const useTodoStore = defineStore('todo', {
             this.loading = false;
         },
         async loadPermittedAccounts() {
-            const { data, error } = await tryCatch<Promise<permAcc[]>, FetchError>(() => $fetch<permAcc[]>(useAPIURL() + '/todo/permittedAccounts', {
+            const { data, error } = await tryCatch.withError<FetchError>()(() => $fetch<permAcc[]>(useAPIURL() + '/todo/permittedAccounts', {
                 method: 'GET',
                 headers: {
                     'auth-token': useAuthStore().authToken,
@@ -94,7 +95,7 @@ export const useTodoStore = defineStore('todo', {
                 return x;
             });
             //@ts-ignore
-            const { data, error } = await tryCatch<Promise<any>, FetchError>(() => $fetch(useAPIURL() + '/todo', {
+            const { data, error } = await tryCatch.withError<FetchError>()(() => $fetch(useAPIURL() + '/todo', {
                 method: 'POST',
                 body: JSON.stringify(saveList),
                 headers: {
@@ -166,7 +167,7 @@ export const useTodoStore = defineStore('todo', {
                     delete seriesObject?.infos?.image;
                 }
 
-                const { data, error } = await tryCatch<Promise<Series>, FetchError>(() => $fetch<Series>(useAPIURL() + '/index/', {
+                const { data, error } = await tryCatch.withError<FetchError>()(() => $fetch<Series>(useAPIURL() + '/index/', {
                     method: 'POST',
                     body: JSON.stringify(seriesObject),
                     headers: {

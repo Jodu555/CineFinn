@@ -1,6 +1,7 @@
 import type { timestamped, WatchableEntity } from '@cinefinn/types';
 import { defineStore } from 'pinia'
-
+import type { FetchError } from 'ofetch';
+import { tryCatch } from '@cinefinn/utilities/tryCatch';
 
 export type AdditionalCarouselMeta = {
     showNewRibbon?: boolean;
@@ -54,7 +55,7 @@ export const useHomeStore = defineStore('home', {
     actions: {
         async loadRecommendations() {
             this.recommendationsFetchState = 'pending';
-            const { data, error } = await tryCatch<Promise<CarouselResponseItem[]>, Error>(() => $fetch<CarouselResponseItem[]>(`${useAPIURL()}/recommendations`, {
+            const { data, error } = await tryCatch.withError<FetchError>()(() => $fetch<CarouselResponseItem[]>(`${useAPIURL()}/recommendations`, {
                 method: 'GET',
                 headers: {
                     'auth-token': useAuthStore().authToken,

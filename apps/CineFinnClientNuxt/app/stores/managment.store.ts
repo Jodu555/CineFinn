@@ -3,6 +3,7 @@ import type { timestamped } from '@cinefinn/types/shared';
 import { defineStore } from 'pinia';
 
 import type { FetchError } from 'ofetch';
+import { tryCatch } from '@cinefinn/utilities/tryCatch';
 
 type JobRegistry = Record<JobType, {
     name: string;
@@ -25,7 +26,7 @@ export const useManagmentStore = defineStore('managment', {
         async loadJobs() {
             this.loading = true;
             this.error = '';
-            const { data: response, error } = await tryCatch<Promise<(Job & timestamped)[]>, FetchError>(() => $fetch<(Job & timestamped)[]>(useAPIURL() + '/managment/jobs/info', {
+            const { data: response, error } = await tryCatch.withError<FetchError>()(() => $fetch<(Job & timestamped)[]>(useAPIURL() + '/managment/jobs/info', {
                 headers: {
                     'auth-token': useAuthStore().authToken || '',
                 }
@@ -49,7 +50,7 @@ export const useManagmentStore = defineStore('managment', {
         async deleteJob(jobUUID: string) {
             this.error = '';
             this.loading = true;
-            const { data, error } = await tryCatch<Promise<void>, FetchError>(() => $fetch<void>(useAPIURL() + '/managment/jobs/delete/' + jobUUID, {
+            const { data, error } = await tryCatch.withError<FetchError>()(() => $fetch<void>(useAPIURL() + '/managment/jobs/delete/' + jobUUID, {
                 method: 'DELETE',
                 headers: {
                     'auth-token': useAuthStore().authToken,

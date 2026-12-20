@@ -35,6 +35,7 @@
 <script lang="ts" setup>
 import type { JobType } from '@cinefinn/types';
 import { msToReadable } from '@cinefinn/utilities/time';
+import { tryCatch } from '@cinefinn/utilities/tryCatch';
 
 const managmentStore = useManagmentStore();
 const authStore = useAuthStore();

@@ -3,6 +3,7 @@ import { defineStore } from 'pinia';
 import type { FetchError } from 'ofetch';
 
 import { useAuthCookie } from '~/composables/useAuthCookie';
+import { tryCatch } from '@cinefinn/utilities/tryCatch';
 
 const DEBUG = false;
 
@@ -16,7 +17,7 @@ export const useAuthStore = defineStore('auth', {
     actions: {
         async login(credentials: { username: string; password: string; }) {
             this.error = '';
-            const { data, error } = await tryCatch<Promise<{ token: string; error?: { message: string; }; }>, FetchError>(() => $fetch<{ token: string; error?: { message: string; }; }>(useAPIURL() + '/auth/login', {
+            const { data, error } = await tryCatch.withError<FetchError>()(() => $fetch<{ token: string; error?: { message: string; }; }>(useAPIURL() + '/auth/login', {
                 method: 'POST',
                 body: JSON.stringify(credentials),
             }));
@@ -32,7 +33,7 @@ export const useAuthStore = defineStore('auth', {
         },
         async register(credentials: { username: string; password: string; token: string; }) {
             this.error = '';
-            const { data, error } = await tryCatch<Promise<{ token: string, user: Account; }>, FetchError>(() => $fetch<{ token: string, user: Account; }>(useAPIURL() + '/auth/register', {
+            const { data, error } = await tryCatch.withError<FetchError>()(() => $fetch<{ token: string, user: Account; }>(useAPIURL() + '/auth/register', {
                 method: 'POST',
                 body: JSON.stringify(credentials),
             }));
@@ -91,7 +92,7 @@ export const useAuthStore = defineStore('auth', {
             }
         },
         async logout() {
-            const { data, error } = await tryCatch<Promise<void>, FetchError>(() => $fetch<void>(`${useAPIURL()}/auth/logout`, {
+            const { data, error } = await tryCatch.withError<FetchError>()(() => $fetch<void>(`${useAPIURL()}/auth/logout`, {
                 headers: {
                     'auth-token': this.authToken as string,
                 },

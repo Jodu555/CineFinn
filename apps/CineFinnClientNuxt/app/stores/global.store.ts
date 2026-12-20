@@ -1,4 +1,6 @@
+import { tryCatch } from '@cinefinn/utilities/tryCatch';
 import { defineStore } from 'pinia'
+import type { FetchError } from 'ofetch';
 
 interface ServerHealth {
     developerMode: boolean;
@@ -40,7 +42,7 @@ export const useGlobalStore = defineStore('global', {
     },
     actions: {
         async loadGlobals() {
-            const { data, error } = await tryCatch<Promise<ServerHealth>, Error>(() => $fetch<ServerHealth>(`${useAPIURL()}/health`, {
+            const { data, error } = await tryCatch.withError<FetchError>()(() => $fetch<ServerHealth>(`${useAPIURL()}/health`, {
                 method: 'GET',
                 headers: {
                     'auth-token': useAuthStore().authToken,
