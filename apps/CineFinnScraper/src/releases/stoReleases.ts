@@ -5,7 +5,7 @@ import path from 'path';
 import type { Releases, StoReleaseEntry } from '@cinefinn/types';
 
 
-async function getStoCalendar(): Promise<StoReleaseEntry[]> {
+async function getStoRelease(): Promise<StoReleaseEntry[]> {
     const response = await axios.get('http://186.2.175.5/');
     const { document } = new jsdom.JSDOM(response.data).window;
 
@@ -44,21 +44,21 @@ async function getStoCalendar(): Promise<StoReleaseEntry[]> {
 
 }
 
-const filePath = path.join(process.cwd(), 'stoCalendar.json');
+const filePath = path.join(process.cwd(), 'stoReleases.json');
 
-export async function storeStoCalendar() {
-    const newEpisodes = await getStoCalendar();
-    const calendar = await getStoCalendarFromFile();
-    calendar[new Date().getTime()] = newEpisodes;
-    fs.writeFileSync(filePath, JSON.stringify(calendar, null, 2));
-    return calendar;
+export async function storeStoRelease() {
+    const newEpisodes = await getStoRelease();
+    const releases = await getStoReleaseFromFile();
+    releases[new Date().getTime()] = newEpisodes;
+    fs.writeFileSync(filePath, JSON.stringify(releases, null, 2));
+    return releases;
 }
 
-export async function getStoCalendarFromFile() {
+export async function getStoReleaseFromFile() {
 
     if (fs.existsSync(filePath) == false) {
         fs.writeFileSync(filePath, JSON.stringify({}, null, 2));
     }
-    const calendar = JSON.parse(fs.readFileSync(filePath, 'utf-8')) as Releases<StoReleaseEntry>;
-    return calendar;
+    const releases = JSON.parse(fs.readFileSync(filePath, 'utf-8')) as Releases<StoReleaseEntry>;
+    return releases;
 }

@@ -11,9 +11,9 @@ import { cors } from 'hono/cors';
 import { trimTrailingSlash } from 'hono/trailing-slash';
 import { Server } from 'socket.io';
 import { io as Client, Socket } from 'socket.io-client';
-import { getAniworldCalendarFromFile as getAniworldReleasesFromFile } from './calendars/aniworldCalendar.js';
-import { calendarRouter } from './calendars/router.js';
-import { getStoCalendarFromFile as getStoReleasesFromFile } from './calendars/stoCalendar.js';
+import { getAniworldReleaseFromFile as getAniworldReleasesFromFile } from './releases/aniworldReleases.js';
+import { calendarRouter } from './releases/router.js';
+import { getStoReleaseFromFile as getStoReleasesFromFile } from './releases/stoReleases.js';
 import Aniworld from './class/Aniworld.js';
 import { DownloaderConnector } from './class/DownloaderConnector.js';
 import { getConfig } from './config.js';
@@ -33,7 +33,7 @@ const app = new Hono({
     .use(trimTrailingSlash())
     .use(ownLogger(console.log, ['/socket.io']))
     .use(async (c, next) => {
-        if (c.req.path.includes('/calendars/store')) {
+        if (c.req.path.includes('/releases/store')) {
             await next();
             return;
         }
@@ -45,7 +45,7 @@ const app = new Hono({
         }
         return c.json({ message: 'Unauthorized access (wrong or missing ptoken)' }, 401);
     })
-    .route('/calendars', calendarRouter)
+    .route('/releases', calendarRouter)
     .get('/humanIntervention', async (c) => {
         return c.json(getHumanInterventionList());
     })

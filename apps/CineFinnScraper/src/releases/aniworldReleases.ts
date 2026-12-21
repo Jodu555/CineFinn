@@ -5,7 +5,7 @@ import path from 'path';
 import type { AniworldReleaseEntry, Releases } from '@cinefinn/types';
 
 
-async function getAniworldCalendar(): Promise<AniworldReleaseEntry[]> {
+async function getAniworldRelease(): Promise<AniworldReleaseEntry[]> {
     const response = await axios.get('https://aniworld.to/');
     const { document } = new jsdom.JSDOM(response.data).window;
 
@@ -44,21 +44,21 @@ async function getAniworldCalendar(): Promise<AniworldReleaseEntry[]> {
 
 }
 
-const filePath = path.join(process.cwd(), 'aniworldCalendar.json');
+const filePath = path.join(process.cwd(), 'aniworldReleases.json');
 
-export async function storeAniworldCalendar() {
-    const newEpisodes = await getAniworldCalendar();
-    const calendar = await getAniworldCalendarFromFile();
-    calendar[new Date().getTime()] = newEpisodes;
-    await fs.promises.writeFile(filePath, JSON.stringify(calendar, null, 2));
-    return calendar;
+export async function storeAniworldRelease() {
+    const newEpisodes = await getAniworldRelease();
+    const releases = await getAniworldReleaseFromFile();
+    releases[new Date().getTime()] = newEpisodes;
+    await fs.promises.writeFile(filePath, JSON.stringify(releases, null, 2));
+    return releases;
 }
 
-export async function getAniworldCalendarFromFile() {
+export async function getAniworldReleaseFromFile() {
     if (fs.existsSync(filePath) == false) {
         await fs.promises.writeFile(filePath, JSON.stringify({}, null, 2));
     }
     const fileData = await fs.promises.readFile(filePath, 'utf-8');
-    const calendar = JSON.parse(fileData) as Releases<AniworldReleaseEntry>;
-    return calendar;
+    const releases = JSON.parse(fileData) as Releases<AniworldReleaseEntry>;
+    return releases;
 }
