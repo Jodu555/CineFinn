@@ -1,430 +1,1035 @@
 <template>
-	<div class="container-fluid mt-2">
-		<!-- Month Navigation & Controls -->
-		<div class="d-flex justify-content-between align-items-center mb-4">
-			<button class="btn btn-outline-secondary" @click="prevMonth">
-				<font-awesome-icon :icon="['fas', 'chevron-left']" />
-			</button>
-
+	<main class="calendar-page container-fluid">
+		<header class="d-flex align-items-center justify-content-between gap-2 mb-4">
 			<div class="d-flex align-items-center gap-3">
-				<h2 class="h5 mb-0 fw-bold">{{ currentMonthLabel }}</h2>
-				<button class="btn btn-sm btn-outline-secondary" @click="goToToday">Today</button>
-
-				<div class="vr d-none d-sm-block"></div>
-
-				<div class="form-check form-switch m-0">
-					<input id="compactToggle" v-model="isCompact" class="form-check-input" type="checkbox" role="switch" />
-					<label class="form-check-label user-select-none small" for="compactToggle">Compact</label>
-				</div>
+				<h1 class="d-flex align-items-center gap-2 gap-sm-3 mb-0">
+					<font-awesome-icon :icon="['fas', 'calendar-days']" />
+					Release Calendar
+				</h1>
+				<span class="release-count d-none d-sm-inline" aria-live="polite">{{ releaseCount }} {{ releaseCount === 1 ? 'release' : 'releases' }}</span>
 			</div>
 
-			<button class="btn btn-outline-secondary" @click="nextMonth">
-				<font-awesome-icon :icon="['fas', 'chevron-right']" />
-			</button>
-		</div>
+			<div class="d-flex align-items-center gap-4">
+				<label class="form-check form-switch d-flex align-items-center gap-2 m-0">
+					<input v-model="isCompact" class="form-check-input mt-0" type="checkbox" role="switch" />
+					Compact
+				</label>
+				<div class="view-picker d-none d-lg-flex" role="group" aria-label="Calendar view">
+					<button type="button" :aria-pressed="!listView" @click="listView = false">
+						<font-awesome-icon :icon="['fas', 'table-cells-large']" /> Month
+					</button>
+					<button type="button" :aria-pressed="listView" @click="listView = true"><font-awesome-icon :icon="['fas', 'list']" /> List</button>
+				</div>
+			</div>
+		</header>
 
-		<!-- Filters -->
-		<div class="mb-4">
-			<div class="d-flex align-items-center gap-2 mb-2">
-				<button class="btn btn-sm btn-outline-secondary d-md-none" type="button" data-bs-toggle="collapse" data-bs-target="#filterPanel">
-					<font-awesome-icon :icon="['fas', 'filter']" class="me-1" />
-					Filters
+		<div class="d-flex flex-wrap justify-content-between gap-3 mb-3">
+			<div class="month-nav d-flex align-items-center gap-2">
+				<h2 class="mb-0 me-auto me-lg-2" aria-live="polite">
+					<span class="month-long">{{ currentMonthLabel }}</span>
+					<span class="month-short">{{ currentDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) }}</span>
+				</h2>
+				<button type="button" class="control arrow" aria-label="Previous month" @click="changeMonth(-1)">
+					<font-awesome-icon :icon="['fas', 'chevron-left']" />
+				</button>
+				<button type="button" class="control arrow" aria-label="Next month" @click="changeMonth(1)">
+					<font-awesome-icon :icon="['fas', 'chevron-right']" />
+				</button>
+				<button type="button" class="control today-button" @click="goToToday">Today</button>
+				<button
+					type="button"
+					class="control ms-lg-auto d-xl-none"
+					:class="{ active: hasFilters }"
+					:aria-expanded="filtersOpen"
+					aria-controls="calendar-filters"
+					aria-label="Filters"
+					@click="filtersOpen = !filtersOpen"
+				>
+					<font-awesome-icon :icon="['fas', 'sliders']" />
+					<span class="d-none d-sm-inline">Filters</span>
 				</button>
 			</div>
 
-			<div id="filterPanel" class="collapse d-md-block">
-				<div class="card border-secondary">
-					<div class="card-body">
-						<div class="row g-3 align-items-end">
-							<!-- Language Multiselect -->
-							<div class="col-12 col-lg-5">
-								<label class="form-label fw-bold small text-uppercase text-muted mb-2">Languages</label>
-								<div class="d-flex flex-wrap gap-2">
-									<div v-for="lang in availableLanguages" :key="lang">
-										<input :id="`lang-${lang}`" v-model="selectedLanguages" class="btn-check" type="checkbox" :value="lang" />
-										<label class="btn btn-sm btn-outline-primary" :for="`lang-${lang}`">{{ lang }}</label>
-									</div>
-								</div>
-							</div>
-
-							<!-- Watched Toggle -->
-							<div class="col-6 col-lg-2">
-								<div class="form-check">
-									<input id="watchedFilter" v-model="filterWatched" class="form-check-input" type="checkbox" />
-									<label class="form-check-label fw-bold small" for="watchedFilter">Watched only</label>
-								</div>
-							</div>
-
-							<!-- Playlist Multiselect -->
-							<div class="col-12 col-lg-5">
-								<label class="form-label fw-bold small text-uppercase text-muted mb-2">Playlists</label>
-								<div class="dropdown">
-									<button
-										class="btn btn-sm btn-outline-secondary dropdown-toggle w-100 text-start d-flex justify-content-between align-items-center"
-										type="button"
-										data-bs-toggle="dropdown"
-									>
-										<span>
-											<font-awesome-icon :icon="['fas', 'list']" class="me-1" />
-											{{ playlistButtonText }}
-										</span>
-									</button>
-									<ul class="dropdown-menu dropdown-menu-dark w-100">
-										<li>
-											<div class="dropdown-item">
-												<div class="form-check">
-													<input id="selectAllPlaylists" v-model="allPlaylistsSelected" class="form-check-input" type="checkbox" />
-													<label class="form-check-label fw-bold" for="selectAllPlaylists">All Playlists</label>
-												</div>
-											</div>
-										</li>
-										<li><hr class="dropdown-divider" /></li>
-										<li v-for="playlist in playlistStore.playlists" :key="playlist.UUID">
-											<div class="dropdown-item">
-												<div class="form-check">
-													<input
-														:id="`pl-${playlist.UUID}`"
-														v-model="selectedPlaylists"
-														class="form-check-input"
-														type="checkbox"
-														:value="playlist.name"
-													/>
-													<label class="form-check-label" :for="`pl-${playlist.UUID}`">{{ playlist.name }}</label>
-												</div>
-											</div>
-										</li>
-									</ul>
-								</div>
-							</div>
-						</div>
-					</div>
+			<div id="calendar-filters" class="d-xl-flex flex-wrap align-items-center gap-2" :class="filtersOpen ? 'd-flex' : 'd-none'">
+				<div class="language-filters d-flex flex-wrap gap-2" role="group" aria-label="Languages">
+					<label v-for="lang in availableLanguages" :key="lang" class="language" :data-lang="lang">
+						<input v-model="selectedLanguages" class="visually-hidden" type="checkbox" :value="lang" />
+						{{ lang }}
+					</label>
 				</div>
+				<div class="vr mx-2 align-self-center d-none d-xl-block"></div>
+				<details ref="playlists" class="position-relative" @keydown.esc="closePlaylists" @focusout="onPlaylistFocusOut">
+					<summary class="control" :class="{ active: !allPlaylistsSelected }">
+						<font-awesome-icon :icon="['fas', 'bookmark']" />
+						<span class="text-truncate">{{ playlistButtonText }}</span>
+						<font-awesome-icon :icon="['fas', 'chevron-down']" size="xs" />
+					</summary>
+					<div class="playlist-menu shadow-lg p-2" role="group" aria-label="Playlists">
+						<label class="fw-semibold">
+							<input v-model="allPlaylistsSelected" class="form-check-input" type="checkbox" />
+							All playlists
+						</label>
+						<hr class="my-1" />
+						<label v-for="playlist in availablePlaylists" :key="playlist">
+							<input v-model="selectedPlaylists" class="form-check-input" type="checkbox" :value="playlist" />
+							{{ playlist }}
+						</label>
+					</div>
+				</details>
+				<button type="button" class="control" :aria-pressed="filterWatched" @click="filterWatched = !filterWatched">
+					<font-awesome-icon :icon="['fas', 'eye']" /> Watched only
+				</button>
 			</div>
 		</div>
 
-		<!-- Desktop: Month Grid -->
-		<div class="d-none d-md-block">
-			<!-- Weekday Headers -->
-			<div class="row g-1 mb-1 text-center">
-				<div v-for="day in weekDays" :key="day" class="col">
-					<small class="text-muted fw-bold text-uppercase">{{ day }}</small>
-				</div>
-			</div>
-
-			<!-- Weeks -->
-			<div v-for="(week, wIndex) in weeks" :key="wIndex" class="row g-1">
-				<div v-for="day in week.days" :key="`${wIndex}-${day.date}`" class="col">
-					<div class="border border-secondary rounded p-2 h-100" :class="{ 'opacity-50': !day.isCurrentMonth }" style="min-height: 160px">
-						<div class="d-flex justify-content-between align-items-center mb-2">
-							<span class="small fw-bold" :class="day.isToday ? 'text-primary' : 'text-muted'">
-								{{ day.date }}
-							</span>
-							<span v-if="day.isToday" class="badge bg-primary rounded-pill" style="font-size: 0.6rem">Today</span>
-						</div>
-
-						<div class="d-flex flex-column gap-2">
-							<div
-								v-for="event in day.events"
-								:key="event.id"
-								class="rounded p-2"
-								:class="isCompact ? 'bg-secondary bg-opacity-10' : 'border border-secondary'"
-							>
-								<!-- Full Card -->
-								<div v-if="!isCompact" class="d-flex gap-2">
-									<img
-										:src="event.image"
-										class="rounded flex-shrink-0"
-										style="width: 60px; height: 85px; object-fit: cover"
-										:alt="event.seriesTitle"
-									/>
-									<div class="d-flex flex-column justify-content-between flex-grow-1" style="min-width: 0">
-										<div class="fw-bold text-truncate" style="font-size: 0.75rem">{{ event.seriesTitle }}</div>
-										<div class="d-flex flex-wrap gap-1">
-											<span v-for="lang in event.languages" :key="lang" class="badge" :class="getLangBadgeClass(lang)" style="font-size: 0.65rem">
-												{{ lang }}
-											</span>
-										</div>
-										<div class="text-muted" style="font-size: 0.7rem">Ep. {{ event.episode }}</div>
-									</div>
-								</div>
-
-								<!-- Compact Row -->
-								<div v-else class="d-flex justify-content-between align-items-center gap-1">
-									<span class="fw-bold text-truncate" style="font-size: 0.75rem">{{ event.seriesTitle }}</span>
-									<div class="d-flex gap-1 flex-shrink-0">
-										<span
-											v-for="lang in event.languages.slice(0, 2)"
-											:key="lang"
-											class="badge"
-											:class="getLangBadgeClass(lang)"
-											style="font-size: 0.6rem"
-										>
-											{{ lang }}
-										</span>
-									</div>
-								</div>
-							</div>
-						</div>
-					</div>
-				</div>
-			</div>
+		<div v-if="!releaseCount" class="empty-state text-center py-5" :class="{ 'd-lg-none': !listView && !monthEvents.length }" role="status">
+			<font-awesome-icon :icon="['far', 'calendar']" size="2x" />
+			<p class="my-3">{{ monthEvents.length ? 'No releases match your filters.' : `No releases scheduled for ${currentMonthLabel}.` }}</p>
+			<button v-if="monthEvents.length" type="button" class="control mx-auto" @click="resetFilters">
+				<font-awesome-icon :icon="['fas', 'arrow-rotate-left']" /> Reset filters
+			</button>
+			<button v-else type="button" class="control mx-auto" @click="goToToday">Back to today</button>
 		</div>
 
-		<!-- Mobile: Chronological List -->
-		<div class="d-md-none">
-			<div v-if="daysWithEvents.length === 0" class="text-center text-muted py-5">
-				<font-awesome-icon :icon="['fas', 'calendar-xmark']" size="2x" class="mb-3 d-block mx-auto" />
-				<p class="mb-0">No releases match your filters.</p>
-			</div>
-
-			<div v-for="day in daysWithEvents" :key="day.fullDate.toISOString()" class="mb-3">
-				<div class="d-flex align-items-center gap-2 mb-2">
-					<span class="badge bg-secondary">{{ formatMobileDate(day.fullDate) }}</span>
-					<div class="flex-grow-1 border-bottom border-secondary"></div>
+		<div v-if="releaseCount || (!listView && !monthEvents.length)" class="schedule" :class="{ 'month-view': !listView, compact: isCompact }">
+			<div v-for="name in weekDays" :key="name" class="weekday" aria-hidden="true">{{ name }}</div>
+			<section
+				v-for="day in days"
+				:key="day.label"
+				class="day"
+				:class="{ outside: !day.inMonth, today: day.isToday, empty: !day.events.length }"
+				:aria-label="day.label"
+				:aria-current="day.isToday ? 'date' : undefined"
+			>
+				<div class="day-header d-flex align-items-center gap-2">
+					<h3 class="mb-0">
+						<span class="day-number">{{ day.date.getDate() }}</span>
+						<span class="day-name">{{ day.label }}</span>
+					</h3>
+					<span v-if="day.isToday" class="today-label">Today</span>
+					<button v-if="day.events.length > 1" type="button" class="more" aria-haspopup="dialog" @click="openDay(day)">
+						+{{ day.events.length - 1 }} more
+					</button>
 				</div>
 
-				<div class="d-flex flex-column gap-2">
-					<div v-for="event in day.events" :key="event.id" class="d-flex align-items-center gap-3 p-2 border border-secondary rounded">
-						<img
-							v-if="!isCompact"
-							:src="event.image"
-							class="rounded flex-shrink-0"
-							style="width: 70px; height: 100px; object-fit: cover"
-							:alt="event.seriesTitle"
-						/>
-
-						<div class="flex-grow-1" style="min-width: 0">
-							<div class="d-flex justify-content-between align-items-start gap-2">
-								<div class="fw-bold text-truncate">{{ event.seriesTitle }}</div>
-								<span class="badge bg-secondary flex-shrink-0">Ep {{ event.episode }}</span>
-							</div>
-							<div class="d-flex flex-wrap gap-1 mt-1">
-								<span v-for="lang in event.languages" :key="lang" class="badge" :class="getLangBadgeClass(lang)" style="font-size: 0.75rem">
-									{{ lang }}
-								</span>
-							</div>
-						</div>
-					</div>
-				</div>
-			</div>
+				<button v-for="event in day.events" :key="event.UUID" type="button" class="release" aria-haspopup="dialog" @click="openDay(day)">
+					<img
+						v-if="!isCompact"
+						class="cover"
+						:src="event.image"
+						:style="{ objectPosition: `center ${event.series.focus}` }"
+						loading="lazy"
+						alt=""
+						@error="hideBrokenCover"
+					/>
+					<span class="episode">Ep. {{ event.episode_IDX }}</span>
+					<span v-if="event.watched" class="watched" title="Watched">
+						<font-awesome-icon :icon="['fas', 'check']" />
+						<span class="visually-hidden">Watched</span>
+					</span>
+					<span class="release-title">{{ event.series.title }}</span>
+					<span class="languages">
+						<span v-for="lang in event.languages" :key="lang" class="language" :data-lang="lang">{{ lang }}</span>
+					</span>
+					<span class="release-playlist text-truncate"> <font-awesome-icon :icon="['fas', 'bookmark']" class="me-2" />{{ event.playlist }} </span>
+				</button>
+			</section>
 		</div>
-	</div>
+
+		<dialog ref="dayDialog" aria-labelledby="day-title" @click.self="dayDialog?.close()" @close="activeDay = null">
+			<div v-if="activeDay" class="p-3 p-sm-4">
+				<header class="d-flex justify-content-between align-items-center gap-3 mb-3">
+					<h2 id="day-title" class="mb-0">{{ activeDay.label }}</h2>
+					<button type="button" class="control arrow" aria-label="Close" @click="dayDialog?.close()">
+						<font-awesome-icon :icon="['fas', 'xmark']" />
+					</button>
+				</header>
+				<article v-for="event in activeDay.events" :key="event.UUID" class="d-flex align-items-center gap-3">
+					<img :src="event.image" class="rounded-3" alt="" @error="hideBrokenCover" />
+					<div>
+						<h3 class="h6 fw-bold">{{ event.series.title }}</h3>
+						<div class="small mb-2">
+							<NuxtLink v-if="event.watchable_UUID" :to="{ path: `/watch/${event.serie_UUID}`, query: { episode: event.watchable_UUID } }">
+								Episode {{ event.episode_IDX }}
+							</NuxtLink>
+							<span v-else>Episode {{ event.episode_IDX }}</span>
+							<span v-if="event.watched" class="text-success-emphasis ms-2"><font-awesome-icon :icon="['fas', 'check']" /> Watched</span>
+							<span v-else-if="event.watched_percent" class="text-secondary-emphasis ms-2">{{ event.watched_percent }}% watched</span>
+						</div>
+						<div class="languages">
+							<span v-for="lang in event.languages" :key="lang" class="language" :data-lang="lang">{{ lang }}</span>
+						</div>
+						<div class="small text-secondary-emphasis mt-2"><font-awesome-icon :icon="['fas', 'bookmark']" class="me-1" /> {{ event.playlist }}</div>
+					</div>
+				</article>
+			</div>
+		</dialog>
+	</main>
 </template>
 
 <script lang="ts" setup>
-import { ref, computed, watch } from 'vue';
+import type { Langs } from '@cinefinn/types';
+import { onClickOutside, useMounted } from '@vueuse/core';
 
-// --- Types ---
-interface CalendarEvent {
-	id: string;
-	seriesTitle: string;
-	image: string;
-	episode: number;
-	languages: string[];
-	watched: boolean;
-	playlists: string[];
-	date: Date;
-}
-
-// --- Store ---
-const playlistStore = usePlaylistStore();
-
-// --- Configuration ---
-const availableLanguages = ['EngDub', 'EngSub', 'GerDub', 'GerSub', 'JpnSub'];
-const weekDays = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+useSeoMeta({ title: 'Cinema | Release Calendar' });
 
 const authStore = useAuthStore();
+const playlistStore = usePlaylistStore();
+const availableLanguages: Langs[] = ['EngDub', 'EngSub', 'GerDub', 'GerSub', 'JapDub'];
+const weekDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const fallbackPlaylists = ['Watching', 'Plan to Watch', 'Favorites', 'Summer 2026'];
+const availablePlaylists = computed(() => (playlistStore.playlists.length ? playlistStore.playlists.map((p) => p.name) : fallbackPlaylists));
 
-// --- Mock Data ---
-const generateMockData = (): CalendarEvent[] => {
-	const pool = [
-		{
-			title: 'A Chivalry of a Failed Knight',
-			img: 'https://v2.cinema-api.jodu555.de/images/ee28ef23/cover.jpg?auth-token=' + authStore.authToken,
-		},
-		{
-			title: 'Bastard!! Heavy Metal, Dark Fantasy',
-			img: 'https://v2.cinema-api.jodu555.de/images/dbc0aa61/cover.jpg?auth-token=' + authStore.authToken,
-		},
-		{
-			title: 'By the Grace of the Gods',
-			img: 'https://v2.cinema-api.jodu555.de/images/00ba2a50/cover.jpg?auth-token=' + authStore.authToken,
-		},
-		{ title: 'Date a Live', img: 'https://v2.cinema-api.jodu555.de/images/48ccd6f0/cover.jpg?auth-token=' + authStore.authToken },
-		{
-			title: 'The Irregular at Magic High School',
-			img: 'https://v2.cinema-api.jodu555.de/images/814f331c/cover.jpg?auth-token=' + authStore.authToken,
-		},
-	];
+interface CalendarEvent {
+	UUID: string;
+	serie_UUID: string;
+	release_date: number; // Unix timestamp in milliseconds
+	episode_IDX: number;
+	watched_percent: number; // Zero for upcoming or unwatched episodes
+	watchable_UUID?: string; // Available once the episode is released
+	languages: [Langs];
+}
 
-	const events: CalendarEvent[] = [];
+const mockSeries = [
+	{ UUID: 'ee28ef23', title: 'A Chivalry of a Failed Knight', focus: '28%' },
+	{ UUID: 'dbc0aa61', title: 'Bastard!! Heavy Metal, Dark Fantasy', focus: '60%' },
+	{ UUID: '00ba2a50', title: 'By the Grace of the Gods', focus: '12%' },
+	{ UUID: '48ccd6f0', title: 'Date a Live', focus: '38%' },
+	{ UUID: '814f331c', title: 'The Irregular at Magic High School', focus: '19%' },
+];
+
+// Schedule one episode per series each week, from two months ago through two months ahead.
+const mockEvents = useState<CalendarEvent[]>('calendar-mock-events', () => {
 	const now = new Date();
-	const year = now.getFullYear();
-	const month = now.getMonth();
+	const weekStart = new Date(now.getFullYear(), now.getMonth() - 2, 1, 12);
+	const end = new Date(now.getFullYear(), now.getMonth() + 3, 1);
+	const events: CalendarEvent[] = [];
 
-	const fallbackPlaylists = ['Watching', 'Plan to Watch', 'Favorites', 'Summer 2026'];
-	const getRandomPlaylist = (): string => {
-		const storePlaylists = playlistStore.playlists.map((p) => p.name);
-		const source = storePlaylists.length > 0 ? storePlaylists : fallbackPlaylists;
-		return source[Math.floor(Math.random() * source.length)]!;
-	};
+	for (let episode = 1; weekStart < end; episode++) {
+		for (const series of mockSeries) {
+			const release = new Date(weekStart);
+			release.setDate(release.getDate() + Math.floor(Math.random() * 7));
+			if (release >= end) continue;
 
-	for (let i = 1; i <= 30; i += Math.floor(Math.random() * 2) + 1) {
-		const s = pool[Math.floor(Math.random() * pool.length)]!;
-		const langs: string[] = [];
-		const count = Math.floor(Math.random() * 2) + 1;
-		while (langs.length < count) {
-			const l = availableLanguages[Math.floor(Math.random() * availableLanguages.length)]!;
-			if (!langs.includes(l)) langs.push(l);
+			const released = release <= now;
+			const UUID = crypto.randomUUID();
+			events.push({
+				UUID,
+				serie_UUID: series.UUID,
+				release_date: release.getTime(),
+				episode_IDX: episode,
+				watched_percent: released ? [0, 0, 25, 65, 100, 100][Math.floor(Math.random() * 6)]! : 0,
+				...(released && { watchable_UUID: `EP-${UUID.slice(0, 8)}` }),
+				languages: [availableLanguages[Math.floor(Math.random() * availableLanguages.length)]!],
+			});
 		}
-
-		const randomDay = Math.floor(Math.random() * 30) + 1;
-		events.push({
-			id: `evt-${i}-${Math.random().toString(36).slice(2, 5)}`,
-			seriesTitle: s.title,
-			image: s.img,
-			episode: Math.floor(Math.random() * 12) + 1,
-			languages: langs,
-			watched: Math.random() > 0.6,
-			playlists: [getRandomPlaylist()],
-			date: new Date(year, month, randomDay),
-		});
+		weekStart.setDate(weekStart.getDate() + 7);
 	}
-	return events;
-};
+	return events.sort((a, b) => a.release_date - b.release_date);
+});
 
-// --- State ---
-const allEvents = ref<CalendarEvent[]>(generateMockData());
+// Group releases by UTC day during hydration, then use the viewer's local time.
+const mounted = useMounted();
+const initialDay = useState('calendar-initial-day', () => {
+	const now = new Date();
+	return [now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()] as const;
+});
+const today = ref(new Date(...initialDay.value));
+const currentDate = ref(today.value);
+const currentMonthLabel = computed(() => currentDate.value.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }));
 const isCompact = ref(false);
-const selectedLanguages = ref<string[]>([...availableLanguages]);
+const listView = ref(false);
+const filtersOpen = ref(false);
+const selectedLanguages = ref([...availableLanguages]);
 const filterWatched = ref(false);
-const selectedPlaylists = ref<string[]>([]);
-
-// --- Computed ---
-const availablePlaylists = computed(() => playlistStore.playlists.map((p) => p.name));
+const selectedPlaylists = ref([...availablePlaylists.value]);
+const playlists = useTemplateRef('playlists');
 
 const allPlaylistsSelected = computed({
-	get: () => availablePlaylists.value.length > 0 && selectedPlaylists.value.length === availablePlaylists.value.length,
-	set: (val: boolean) => {
-		selectedPlaylists.value = val ? [...availablePlaylists.value] : [];
+	get: () => selectedPlaylists.value.length === availablePlaylists.value.length,
+	set: (all: boolean) => {
+		selectedPlaylists.value = all ? [...availablePlaylists.value] : [];
 	},
 });
 
-// Auto-select all playlists when store populates
-watch(
-	availablePlaylists,
-	(names) => {
-		if (names.length > 0) {
-			selectedPlaylists.value = [...names];
-		}
-	},
-	{ immediate: true },
-);
-
-const currentMonthLabel = computed(() => currentDate.value.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }));
-
-const filteredEvents = computed(() => {
-	return allEvents.value.filter((e) => {
-		if (!e.languages.some((l) => selectedLanguages.value.includes(l))) return false;
-		if (filterWatched.value && !e.watched) return false;
-		if (selectedPlaylists.value.length === 0) return true;
-		if (!e.playlists.some((p) => selectedPlaylists.value.includes(p))) return false;
-		return true;
-	});
-});
-
-const weeks = computed(() => {
-	const year = currentDate.value.getFullYear();
-	const month = currentDate.value.getMonth();
-	const first = new Date(year, month, 1);
-	const last = new Date(year, month + 1, 0);
-
-	let offset = first.getDay() - 1;
-	if (offset < 0) offset = 6;
-
-	const prevDays = new Date(year, month, 0).getDate();
-	const total = last.getDate();
-	const today = new Date();
-
-	const weeks: { days: any[] }[] = [];
-	let week: any[] = [];
-
-	// Pad previous month
-	for (let i = offset - 1; i >= 0; i--) {
-		week.push({ date: prevDays - i, isCurrentMonth: false, isToday: false, events: [] });
-	}
-
-	// Current month
-	for (let d = 1; d <= total; d++) {
-		const dateObj = new Date(year, month, d);
-		const isToday = dateObj.toDateString() === today.toDateString();
-		const evts = filteredEvents.value.filter((e) => e.date.getDate() === d && e.date.getMonth() === month && e.date.getFullYear() === year);
-		week.push({ date: d, isCurrentMonth: true, isToday, events: evts });
-
-		if (week.length === 7) {
-			weeks.push({ days: week });
-			week = [];
-		}
-	}
-
-	// Pad next month
-	if (week.length) {
-		let n = 1;
-		while (week.length < 7) {
-			week.push({ date: n++, isCurrentMonth: false, isToday: false, events: [] });
-		}
-		weeks.push({ days: week });
-	}
-
-	return weeks;
-});
-
-const daysWithEvents = computed(() => {
-	const map = new Map<string, { fullDate: Date; events: CalendarEvent[] }>();
-	filteredEvents.value.forEach((e) => {
-		const key = e.date.toDateString();
-		if (!map.has(key)) map.set(key, { fullDate: e.date, events: [] });
-		map.get(key)!.events.push(e);
-	});
-	return Array.from(map.values()).sort((a, b) => a.fullDate.getTime() - b.fullDate.getTime());
+watch(availablePlaylists, () => {
+	allPlaylistsSelected.value = true;
 });
 
 const playlistButtonText = computed(() => {
-	if (availablePlaylists.value.length === 0) return 'Loading...';
-	if (selectedPlaylists.value.length === 0) return 'Select Playlists...';
-	if (selectedPlaylists.value.length === availablePlaylists.value.length) return 'All Playlists';
+	if (allPlaylistsSelected.value) return 'All playlists';
+	if (!selectedPlaylists.value.length) return 'No playlists';
 	if (selectedPlaylists.value.length === 1) return selectedPlaylists.value[0];
-	return `${selectedPlaylists.value.length} Playlists`;
+	return `${selectedPlaylists.value.length} playlists`;
 });
 
-// --- Methods ---
-const getLangBadgeClass = (lang: string): string => {
-	const map: Record<string, string> = {
-		EngDub: 'bg-primary',
-		EngSub: 'bg-info text-dark',
-		GerDub: 'bg-success',
-		GerSub: 'bg-warning text-dark',
-		JpnSub: 'bg-danger',
-	};
-	return map[lang] || 'bg-secondary';
-};
+const hasFilters = computed(() => filterWatched.value || !allPlaylistsSelected.value || selectedLanguages.value.length !== availableLanguages.length);
 
-const prevMonth = () => {
-	currentDate.value = new Date(currentDate.value.getFullYear(), currentDate.value.getMonth() - 1, 1);
-};
-const nextMonth = () => {
-	currentDate.value = new Date(currentDate.value.getFullYear(), currentDate.value.getMonth() + 1, 1);
-};
-const goToToday = () => {
-	currentDate.value = new Date();
-};
-const formatMobileDate = (date: Date): string => {
-	return date.toLocaleDateString('de-DE', { weekday: 'short', month: 'short', day: 'numeric' });
-};
+function resetFilters() {
+	selectedLanguages.value = [...availableLanguages];
+	allPlaylistsSelected.value = true;
+	filterWatched.value = false;
+}
 
-const currentDate = ref(new Date());
+function closePlaylists(event: Event) {
+	if (!playlists.value?.open) return;
+	if (event.type === 'keydown') playlists.value.querySelector('summary')?.focus();
+	playlists.value.open = false;
+}
+
+function onPlaylistFocusOut(event: FocusEvent) {
+	if (event.relatedTarget instanceof Node && !playlists.value?.contains(event.relatedTarget)) closePlaylists(event);
+}
+onClickOutside(playlists, closePlaylists);
+
+function changeMonth(offset: number) {
+	currentDate.value = new Date(currentDate.value.getFullYear(), currentDate.value.getMonth() + offset, 1);
+}
+
+function goToToday() {
+	today.value = new Date();
+	currentDate.value = today.value;
+}
+onMounted(goToToday);
+
+// Keep display metadata and playlist assignments separate from the calendar payload.
+const monthEvents = computed(() => {
+	const year = currentDate.value.getFullYear();
+	const month = currentDate.value.getMonth();
+	const startOfMonth = (index: number) => (mounted.value ? new Date(year, index, 1).getTime() : Date.UTC(year, index, 1));
+	const start = startOfMonth(month);
+	const end = startOfMonth(month + 1);
+	const names = availablePlaylists.value;
+	return mockEvents.value
+		.filter((event) => event.release_date >= start && event.release_date < end)
+		.map((event) => {
+			const index = mockSeries.findIndex((series) => series.UUID === event.serie_UUID);
+			const date = new Date(event.release_date);
+			return {
+				...event,
+				day: mounted.value ? date.getDate() : date.getUTCDate(),
+				series: mockSeries[index]!,
+				playlist: names[index % names.length]!,
+				watched: event.watched_percent > 90,
+				image: `https://v2.cinema-api.jodu555.de/images/${event.serie_UUID}/cover.jpg?auth-token=${encodeURIComponent(authStore.authToken || '')}`,
+			};
+		});
+});
+
+const filteredEvents = computed(() =>
+	monthEvents.value.filter(
+		(event) =>
+			(!filterWatched.value || event.watched) &&
+			selectedPlaylists.value.includes(event.playlist) &&
+			event.languages.some((lang) => selectedLanguages.value.includes(lang)),
+	),
+);
+const releaseCount = computed(() => filteredEvents.value.length);
+
+const dayFormatter = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+const days = computed(() => {
+	const year = currentDate.value.getFullYear();
+	const month = currentDate.value.getMonth();
+	const offset = (new Date(year, month, 1).getDay() + 6) % 7;
+	const length = Math.ceil((offset + new Date(year, month + 1, 0).getDate()) / 7) * 7;
+
+	return Array.from({ length }, (_, index) => {
+		const date = new Date(year, month, index - offset + 1);
+		const inMonth = date.getMonth() === month;
+		return {
+			date,
+			inMonth,
+			isToday: inMonth && date.toDateString() === today.value.toDateString(),
+			label: dayFormatter.format(date),
+			events: inMonth ? filteredEvents.value.filter((event) => event.day === date.getDate()) : [],
+		};
+	});
+});
+
+type CalendarDay = (typeof days.value)[number];
+const dayDialog = useTemplateRef('dayDialog');
+const activeDay = ref<CalendarDay | null>(null);
+
+async function openDay(day: CalendarDay) {
+	activeDay.value = day;
+	await nextTick();
+	dayDialog.value?.showModal();
+}
+
+function hideBrokenCover(event: Event) {
+	(event.target as HTMLImageElement).hidden = true;
+}
 </script>
 
-<style scoped>
-/* Intentionally empty — Bootstrap 5 handles all styling */
+<style lang="scss" scoped>
+.calendar-page {
+	--surface: #11111a;
+	--line: rgba(255, 255, 255, 0.1);
+	--muted: #a4a6ba;
+	--blue: #3b82f6;
+	max-width: 1680px;
+	padding: 2rem clamp(1rem, 3.5vw, 4rem) 3rem;
+	color: #eeeef5;
+	font-family: 'DM Sans', var(--bs-body-font-family);
+
+	h1,
+	h2 {
+		font-weight: 700;
+		letter-spacing: -0.035em;
+	}
+
+	h1 {
+		font-size: clamp(1.3rem, 2.4vw, 2.15rem);
+		svg {
+			color: var(--blue);
+			font-size: 0.87em;
+		}
+	}
+
+	h2 {
+		font-size: 1.35rem;
+	}
+
+	button,
+	summary,
+	label {
+		cursor: pointer;
+		transition:
+			background-color 0.18s,
+			border-color 0.18s,
+			color 0.18s;
+	}
+
+	button,
+	summary {
+		color: inherit;
+		background: transparent;
+		border: 0;
+	}
+
+	:focus-visible,
+	.language:has(:focus-visible) {
+		outline: 2px solid #8ab4ff;
+		outline-offset: 3px;
+	}
+}
+
+.month-short {
+	display: none;
+}
+
+.release-count,
+.form-switch {
+	font-size: 0.85rem;
+	font-weight: 500;
+	color: var(--muted);
+}
+
+.release-count {
+	padding: 0.25rem 0.65rem;
+	border-radius: 2rem;
+	background: rgba(255, 255, 255, 0.065);
+}
+
+.form-switch .form-check-input {
+	width: 2.25em;
+	height: 1.25em;
+	cursor: pointer;
+	&:not(:checked) {
+		background-color: #373847;
+	}
+}
+
+.view-picker,
+.calendar-page .control,
+.language-filters .language {
+	border: 1px solid var(--line);
+	background: var(--surface);
+	border-radius: 0.55rem;
+}
+
+.control,
+.view-picker button,
+.language {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	font-size: 0.84rem;
+	font-weight: 500;
+	white-space: nowrap;
+}
+
+.view-picker {
+	padding: 3px;
+	button {
+		color: var(--muted);
+		padding: 0.45rem 0.95rem;
+		border-radius: 0.4rem;
+		&:hover {
+			color: white;
+		}
+		&[aria-pressed='true'] {
+			background: var(--bs-primary);
+			color: white;
+		}
+	}
+}
+
+.calendar-page .control {
+	height: 2.25rem;
+	padding: 0 0.8rem;
+	color: #d7d8e4;
+
+	&:hover,
+	&[aria-expanded='true'] {
+		background: #21212f;
+		border-color: rgba(255, 255, 255, 0.22);
+	}
+
+	&.active,
+	&[aria-pressed='true'],
+	&.today-button {
+		background: rgba(var(--bs-primary-rgb), 0.12);
+		border-color: rgba(var(--bs-primary-rgb), 0.4);
+		color: #8ab4ff;
+		&:hover {
+			background: rgba(var(--bs-primary-rgb), 0.24);
+		}
+	}
+
+	&.arrow {
+		width: 2.25rem;
+		padding: 0;
+		justify-content: center;
+		flex-shrink: 0;
+	}
+}
+
+.vr {
+	height: 1.5rem;
+	opacity: 0.15;
+}
+
+.language {
+	&[data-lang='EngDub'] {
+		--color: #60a5ff;
+	}
+	&[data-lang='EngSub'] {
+		--color: #38d6b1;
+	}
+	&[data-lang='GerDub'] {
+		--color: #b393ff;
+	}
+	&[data-lang='GerSub'] {
+		--color: #ffbf5d;
+	}
+	&[data-lang='JapDub'] {
+		--color: #ff778e;
+	}
+
+	&::before {
+		content: '';
+		width: 0.5em;
+		height: 0.5em;
+		border-radius: 50%;
+		background: var(--color);
+	}
+}
+
+.language-filters .language {
+	border-radius: 2rem;
+	padding: 0.42rem 0.72rem;
+	font-size: 0.8rem;
+	color: var(--muted);
+	user-select: none;
+
+	&:has(:checked) {
+		color: var(--color);
+		border-color: color-mix(in srgb, var(--color) 27%, transparent);
+		background: color-mix(in srgb, var(--color) 10%, transparent);
+	}
+	&:not(:has(:checked))::before {
+		background: transparent;
+		border: 1px solid currentColor;
+	}
+	&:hover,
+	&:has(:checked):hover {
+		border-color: var(--color);
+	}
+}
+
+summary {
+	max-width: 11rem;
+	&::-webkit-details-marker {
+		display: none;
+	}
+}
+
+.playlist-menu {
+	position: absolute;
+	right: 0;
+	top: calc(100% + 0.5rem);
+	z-index: 2;
+	width: 15rem;
+	max-height: 18rem;
+	overflow: auto;
+	background: #191923;
+	border: 1px solid var(--line);
+	border-radius: 0.75rem;
+	font-size: 0.875rem;
+
+	label {
+		display: flex;
+		align-items: center;
+		gap: 0.7rem;
+		padding: 0.5rem;
+		border-radius: 0.4rem;
+		overflow-wrap: anywhere;
+		&:hover {
+			background: rgba(255, 255, 255, 0.07);
+		}
+	}
+	input {
+		margin: 0;
+	}
+}
+
+/* Agenda on small screens and in List view. */
+.weekday,
+.more,
+.empty,
+.day-number,
+.release-playlist {
+	display: none;
+}
+.empty-state {
+	color: var(--muted);
+}
+.day-header {
+	margin: 1.5rem 0 0.6rem;
+	h3 {
+		font-size: 0.95rem;
+		font-weight: 600;
+	}
+	&::after {
+		content: '';
+		flex: 1;
+		height: 1px;
+		background: var(--line);
+	}
+}
+
+.today-label {
+	color: #8ab4ff;
+	font-weight: 600;
+	font-size: 0.76rem;
+}
+
+.calendar-page .release {
+	display: grid;
+	grid-template-columns: auto 1fr auto auto;
+	grid-template-areas:
+		'cover title title title'
+		'cover languages episode watched';
+	align-items: center;
+	gap: 0.35rem 0.85rem;
+	position: relative;
+	width: 100%;
+	padding: 0.7rem;
+	border-radius: 0.65rem;
+	background: #191926;
+	color: white;
+	text-align: left;
+	&:hover {
+		background: #222235;
+	}
+}
+
+.release + .release {
+	margin-top: 0.45rem;
+}
+.cover {
+	grid-area: cover;
+	width: 3.5rem;
+	height: 4.75rem;
+	object-fit: cover;
+	border-radius: 0.35rem;
+}
+
+.release-title {
+	grid-area: title;
+	align-self: end;
+	font-weight: 650;
+	line-height: 1.3;
+}
+
+.languages {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem 0.65rem;
+	.language {
+		font-size: 0.78rem;
+		gap: 0.3rem;
+	}
+}
+
+.release .languages {
+	grid-area: languages;
+	align-self: start;
+	color: #e4e4ee;
+}
+.episode {
+	grid-area: episode;
+	align-self: start;
+	font-size: 0.8rem;
+	font-weight: 600;
+	white-space: nowrap;
+}
+.watched {
+	grid-area: watched;
+	align-self: start;
+	display: grid;
+	place-items: center;
+	width: 1.2rem;
+	height: 1.2rem;
+	border-radius: 50%;
+	background: #34d399;
+	color: #062b22;
+	font-size: 0.7rem;
+}
+
+.compact .release {
+	padding-left: 0;
+}
+
+@media (min-width: 768px) {
+	.schedule:not(.month-view) {
+		.release {
+			grid-template-columns: auto minmax(0, 1fr) 4rem 10rem minmax(7rem, 19%) 1.5rem;
+			grid-template-areas: 'cover title episode languages playlist watched';
+			padding-right: 1rem;
+		}
+		.release > * {
+			align-self: center;
+		}
+		.release-playlist {
+			display: block;
+			grid-area: playlist;
+			font-size: 0.84rem;
+			color: var(--muted);
+		}
+		.cover {
+			width: 2.5rem;
+			height: 3.5rem;
+		}
+	}
+}
+
+/* Keep weekly rows even. Multi-release dates open the full schedule for the day. */
+@media (min-width: 992px) {
+	.month-view {
+		display: grid;
+		grid-template-columns: repeat(7, minmax(0, 1fr));
+		grid-template-rows: auto;
+		grid-auto-rows: 1fr;
+		background: var(--surface);
+		border: 1px solid var(--line);
+		border-radius: 0.9rem;
+		overflow: hidden;
+
+		.weekday {
+			display: block;
+			padding: 0.85rem 0;
+			background: rgba(255, 255, 255, 0.03);
+			text-align: center;
+			font-size: 0.73rem;
+			font-weight: 650;
+			letter-spacing: 0.09em;
+			text-transform: uppercase;
+			color: var(--muted);
+		}
+
+		.day {
+			display: block;
+			min-height: 10rem;
+			padding: 0.5rem;
+			border-top: 1px solid var(--line);
+			&:not(:nth-child(7n)) {
+				border-right: 1px solid var(--line);
+			}
+			&.empty {
+				color: var(--muted);
+			}
+			&.outside {
+				background: rgba(0, 0, 0, 0.24);
+				color: #626374;
+			}
+			&.today {
+				background: rgba(var(--bs-primary-rgb), 0.11);
+				outline: 1px solid var(--blue);
+				outline-offset: -1px;
+			}
+		}
+
+		.day-header {
+			height: 1.6rem;
+			margin: 0 0 0.4rem;
+		}
+		.day-name,
+		.day-header::after {
+			display: none;
+		}
+		.day-number {
+			display: grid;
+			place-items: center;
+			width: 1.6rem;
+			height: 1.6rem;
+			font-size: 0.875rem;
+		}
+		.today .day-number {
+			border-radius: 50%;
+			background: var(--bs-primary);
+			color: #fff;
+		}
+		.more {
+			display: inline;
+			margin-left: auto;
+			padding: 0.25rem;
+			white-space: nowrap;
+			font-size: 0.73rem;
+			font-weight: 600;
+			color: #8ab4ff;
+			&:hover {
+				text-decoration: underline;
+			}
+		}
+
+		.release {
+			display: flex;
+			flex-direction: column;
+			align-items: start;
+			justify-content: end;
+			gap: 0.28rem;
+			height: clamp(7.5rem, 8.6vw, 9rem);
+			padding: 0.6rem;
+			border-radius: 0.5rem;
+			isolation: isolate;
+			& + .release {
+				display: none;
+			}
+			@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+				transition:
+					transform 0.2s ease,
+					box-shadow 0.2s ease;
+				&:hover {
+					transform: scale(1.025);
+					box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+				}
+			}
+			&:focus-visible {
+				outline-offset: 1px;
+			}
+		}
+
+		.cover,
+		.release::before {
+			position: absolute;
+			inset: 0;
+			width: 100%;
+			height: 100%;
+			border-radius: inherit;
+			z-index: -1;
+		}
+
+		.release::before {
+			content: '';
+			z-index: 0;
+			background: linear-gradient(0deg, #06060ff7, #06060fcb 30%, #06060f85 50%, transparent 80%);
+		}
+		.release-title,
+		.languages {
+			position: relative;
+			align-self: start;
+		}
+		.release-title {
+			display: -webkit-box;
+			-webkit-box-orient: vertical;
+			line-clamp: 2;
+			-webkit-line-clamp: 2;
+			overflow: hidden;
+			font-size: clamp(0.78rem, 1vw, 0.9rem);
+			font-weight: 700;
+			text-shadow: 0 1px 3px #000;
+		}
+		.languages {
+			column-gap: 0.5rem;
+		}
+		.language {
+			font-size: 0.71rem;
+		}
+		.episode,
+		.watched {
+			position: absolute;
+			top: 0.5rem;
+		}
+		.episode {
+			left: 0.5rem;
+			background: rgba(4, 4, 12, 0.83);
+			border-radius: 0.3rem;
+			padding: 0.12rem 0.4rem;
+			font-size: 0.69rem;
+		}
+		.watched {
+			right: 0.5rem;
+		}
+
+		&.compact {
+			.day {
+				min-height: 6rem;
+			}
+			.release {
+				height: auto;
+				gap: 0.15rem;
+				padding: 0.42rem;
+				&::before {
+					display: none;
+				}
+			}
+			.release-title {
+				line-clamp: 1;
+				-webkit-line-clamp: 1;
+			}
+			.episode {
+				position: static;
+				padding: 0;
+				background: none;
+				color: var(--muted);
+			}
+			.watched {
+				top: 0.3rem;
+				right: 0.4rem;
+				background: none;
+				color: #34d399;
+			}
+		}
+	}
+}
+
+dialog {
+	width: min(30rem, 95vw);
+	padding: 0;
+	color: inherit;
+	background: var(--surface);
+	border: 1px solid var(--line);
+	border-radius: 1rem;
+	&::backdrop {
+		background: rgba(0, 0, 8, 0.7);
+		backdrop-filter: blur(5px);
+	}
+	article + article {
+		border-top: 1px solid var(--line);
+		padding-top: 1rem;
+		margin-top: 1rem;
+	}
+	img {
+		width: 5.5rem;
+		aspect-ratio: 2 / 3;
+		object-fit: cover;
+	}
+	article {
+		overflow-wrap: anywhere;
+	}
+}
+
+@media (min-width: 1200px) and (max-width: 1319.98px) {
+	.language-filters .language {
+		padding-inline: 0.45rem;
+	}
+	.calendar-page .control:not(.arrow) {
+		padding-inline: 0.55rem;
+	}
+}
+
+@media (max-width: 1199.98px) {
+	.month-nav {
+		width: 100%;
+	}
+	.language-filters {
+		width: 100%;
+	}
+	.playlist-menu {
+		left: 0;
+		right: auto;
+	}
+}
+
+@media (min-width: 992px) and (max-width: 1199.98px) {
+	.month-view {
+		.day {
+			padding: 0.35rem;
+		}
+		.release {
+			padding: 0.4rem;
+		}
+		.languages {
+			column-gap: 0.32rem;
+		}
+		.language {
+			font-size: 0.65rem;
+			gap: 0.2rem;
+		}
+		.today-label:has(+ .more) {
+			display: none;
+		}
+	}
+}
+
+@media (max-width: 575.98px) {
+	.calendar-page {
+		padding-top: 1.25rem;
+		h2 {
+			font-size: 1.05rem;
+		}
+		.control:not(.arrow) {
+			padding-inline: 0.6rem;
+			font-size: 0.78rem;
+		}
+		.month-nav {
+			gap: 0.35rem !important;
+		}
+		.control.arrow {
+			width: 2rem;
+		}
+		.release {
+			column-gap: 0.6rem;
+		}
+	}
+	.form-switch {
+		font-size: 0.78rem;
+	}
+	.release-title {
+		font-size: 0.9rem;
+	}
+	.release .language {
+		font-size: 0.7rem;
+	}
+}
+
+@media (max-width: 359.98px) {
+	.calendar-page h1 {
+		font-size: 1.1rem;
+	}
+	.month-long {
+		display: none;
+	}
+	.month-short {
+		display: inline;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.calendar-page * {
+		transition: none;
+	}
+}
 </style>

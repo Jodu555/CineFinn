@@ -23,9 +23,9 @@ export interface AniWorldSeriesInformations {
 }
 
 
-export type Calendar<T> = Record<number, T[]>;
+export type Releases<T> = Record<number, T[]>;
 
-export interface CalendarEntry {
+export interface ReleaseEntry {
     type: 'aniworld' | 'sto';
     href: string;
     title: string;
@@ -37,11 +37,11 @@ export interface CalendarEntry {
     }
 }
 
-export type StoCalendarEntry = CalendarEntry & {
+export type StoReleaseEntry = ReleaseEntry & {
     type: 'sto';
 }
 
-export type AniworldCalendarEntry = CalendarEntry & {
+export type AniworldReleaseEntry = ReleaseEntry & {
     type: 'aniworld';
     additionalInfo?: {
         marker: string;

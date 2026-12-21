@@ -1,10 +1,10 @@
 import { Hono } from "hono";
-import { getCalendar } from "../sockets/scraper.socket.js";
+import { getReleases } from "../sockets/scraper.socket.js";
 import { getFrontEndSeries } from "./index.js";
 
 const router = new Hono()
     .get('/', async (c) => {
-        const calendarMap = await getCalendar();
+        const calendarMap = await getReleases();
         if (calendarMap == undefined) {
             return c.json({ message: 'Scraper Socket not connected Calendar not available' }, 400);
         }

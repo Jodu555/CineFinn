@@ -2,10 +2,10 @@ import axios from 'axios';
 import jsdom from 'jsdom';
 import fs from 'fs';
 import path from 'path';
-import type { Calendar, StoCalendarEntry } from '@cinefinn/types';
+import type { Releases, StoReleaseEntry } from '@cinefinn/types';
 
 
-async function getStoCalendar(): Promise<StoCalendarEntry[]> {
+async function getStoCalendar(): Promise<StoReleaseEntry[]> {
     const response = await axios.get('http://186.2.175.5/');
     const { document } = new jsdom.JSDOM(response.data).window;
 
@@ -37,7 +37,7 @@ async function getStoCalendar(): Promise<StoCalendarEntry[]> {
                 episode: filmID == null ? episode : null,
                 serieSlug
             }
-        } satisfies StoCalendarEntry;
+        } satisfies StoReleaseEntry;
     }).filter(x => x != null);
 
     return newEpisodes;
@@ -59,6 +59,6 @@ export async function getStoCalendarFromFile() {
     if (fs.existsSync(filePath) == false) {
         fs.writeFileSync(filePath, JSON.stringify({}, null, 2));
     }
-    const calendar = JSON.parse(fs.readFileSync(filePath, 'utf-8')) as Calendar<StoCalendarEntry>;
+    const calendar = JSON.parse(fs.readFileSync(filePath, 'utf-8')) as Releases<StoReleaseEntry>;
     return calendar;
 }

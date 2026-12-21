@@ -2,10 +2,10 @@ import axios from 'axios';
 import jsdom from 'jsdom';
 import fs from 'fs';
 import path from 'path';
-import type { AniworldCalendarEntry, Calendar } from '@cinefinn/types';
+import type { AniworldReleaseEntry, Releases } from '@cinefinn/types';
 
 
-async function getAniworldCalendar(): Promise<AniworldCalendarEntry[]> {
+async function getAniworldCalendar(): Promise<AniworldReleaseEntry[]> {
     const response = await axios.get('https://aniworld.to/');
     const { document } = new jsdom.JSDOM(response.data).window;
 
@@ -37,7 +37,7 @@ async function getAniworldCalendar(): Promise<AniworldCalendarEntry[]> {
                 episode: filmID == null ? episode : null,
                 serieSlug
             }
-        } satisfies AniworldCalendarEntry;
+        } satisfies AniworldReleaseEntry;
     }).filter(x => x != null);
 
     return newEpisodes;
@@ -59,6 +59,6 @@ export async function getAniworldCalendarFromFile() {
         await fs.promises.writeFile(filePath, JSON.stringify({}, null, 2));
     }
     const fileData = await fs.promises.readFile(filePath, 'utf-8');
-    const calendar = JSON.parse(fileData) as Calendar<AniworldCalendarEntry>;
+    const calendar = JSON.parse(fileData) as Releases<AniworldReleaseEntry>;
     return calendar;
 }

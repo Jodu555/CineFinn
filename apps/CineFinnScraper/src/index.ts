@@ -11,9 +11,9 @@ import { cors } from 'hono/cors';
 import { trimTrailingSlash } from 'hono/trailing-slash';
 import { Server } from 'socket.io';
 import { io as Client, Socket } from 'socket.io-client';
-import { getAniworldCalendarFromFile } from './calendars/aniworldCalendar.js';
+import { getAniworldCalendarFromFile as getAniworldReleasesFromFile } from './calendars/aniworldCalendar.js';
 import { calendarRouter } from './calendars/router.js';
-import { getStoCalendarFromFile } from './calendars/stoCalendar.js';
+import { getStoCalendarFromFile as getStoReleasesFromFile } from './calendars/stoCalendar.js';
 import Aniworld from './class/Aniworld.js';
 import { DownloaderConnector } from './class/DownloaderConnector.js';
 import { getConfig } from './config.js';
@@ -186,12 +186,12 @@ socket.on('scrape:sto', async (url, cb) => {
     cb(informations);
 });
 
-socket.on('getCalendar', async (cb) => {
-    const aniworldCalendar = await getAniworldCalendarFromFile();
-    const stoCalendar = await getStoCalendarFromFile();
+socket.on('getReleases', async (cb) => {
+    const aniworldReleases = await getAniworldReleasesFromFile();
+    const stoReleases = await getStoReleasesFromFile();
     cb({
-        aniworld: aniworldCalendar,
-        sto: stoCalendar,
+        aniworld: aniworldReleases,
+        sto: stoReleases,
     });
 })
 
@@ -253,8 +253,8 @@ async function checkForUpdates(jobUUID: string, index: DetailedSeries[], smart =
         const thirtyDaysAgo = Date.now() - 1000 * 60 * 60 * 24 * 30;
 
         time('Getting Calendars');
-        const aniworldCalendar = await getAniworldCalendarFromFile();
-        const stoCalendar = await getStoCalendarFromFile();
+        const aniworldCalendar = await getAniworldReleasesFromFile();
+        const stoCalendar = await getStoReleasesFromFile();
         timeEnd('Getting Calendars');
 
         log('Calendars Loaded:', Object.keys(aniworldCalendar).length, 'Aniworld', Object.keys(stoCalendar).length, 'STO');

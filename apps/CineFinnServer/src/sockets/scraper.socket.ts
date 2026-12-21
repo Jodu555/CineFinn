@@ -1,5 +1,5 @@
 
-import type { AniworldCalendarEntry, Calendar, StoCalendarEntry } from "@cinefinn/types";
+import type { AniworldReleaseEntry, Releases, StoReleaseEntry } from "@cinefinn/types";
 import type { Account } from "@cinefinn/types/models/user";
 import type { ExtendedEpisodeDownload, timestamped } from "@cinefinn/types/shared";
 import type { AuthHandshakeScraper, InterServerEvents, ScraperToServerEvents, ServerToScraperEvents, SocketAuthDataScraper } from "@cinefinn/types/socket";
@@ -123,22 +123,22 @@ export async function checkForUpdates(job: Job, smart: boolean) {
 }
 
 /**
- * Gets the Calendar from the Scraper Socket
+ * Gets the Releases from the Scraper Socket
  * @returns undefined if the sracper socket is not connected
  */
-export async function getCalendar(): Promise<{
-    aniworld: Calendar<AniworldCalendarEntry>;
-    sto: Calendar<StoCalendarEntry>;
+export async function getReleases(): Promise<{
+    aniworld: Releases<AniworldReleaseEntry>;
+    sto: Releases<StoReleaseEntry>;
 } | undefined> {
     const scraperSocket = await getScraperSocket();
     if (scraperSocket == null) {
         return undefined;
     }
-    const calendarMap = await new Promise<{
-        aniworld: Calendar<AniworldCalendarEntry>;
-        sto: Calendar<StoCalendarEntry>;
+    const releaseMap = await new Promise<{
+        aniworld: Releases<AniworldReleaseEntry>;
+        sto: Releases<StoReleaseEntry>;
     }>((resolve, reject) => {
-        scraperSocket.timeout(5000).emit('getCalendar', async (err, calendarMap) => {
+        scraperSocket.timeout(5000).emit('getReleases', async (err, calendarMap) => {
             if (err) {
                 reject(err);
                 return;
@@ -146,7 +146,7 @@ export async function getCalendar(): Promise<{
             resolve(calendarMap);
         });
     });
-    return calendarMap;
+    return releaseMap;
 }
 
 /**
