@@ -93,7 +93,7 @@ export async function callJob(type: JobType, blocking = false): Promise<CallJobR
 
     if (blocking === true) {
 
-        const { data: result, error } = await tryCatch<Promise<any>, Error>(() => jobRegister.callFunction(job));
+        const { data: result, error } = await tryCatch.withError<Error>()(() => jobRegister.callFunction(job));
 
         if (error) {
             await onJobError(error);

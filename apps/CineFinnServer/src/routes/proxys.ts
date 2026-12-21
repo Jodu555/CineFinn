@@ -9,7 +9,7 @@ const router = new Hono()
     .all('/anidb/*', authMiddleware, async (c) => {
         const proxyURL = `${getConfig().proxyAPIs.anidbapi.url}${c.req.path || ''}`
         // console.log('Proxying to:', proxyURL);
-        const { data: res, error } = await tryCatch<Promise<Response>, Error>(() => proxy(
+        const { data: res, error } = await tryCatch.withError<Error>()(() => proxy(
             proxyURL,
             {
                 method: c.req.method,
@@ -35,7 +35,7 @@ const router = new Hono()
         const param = c.req.url.split('?')[1];
         const proxyURL = `${getConfig().proxyAPIs.bullboardapi.url}/admin/queues/api${c.req.path.replace('bullboard/', '') || ''}?${param || ''}`
         // console.log('Proxying to:', proxyURL);
-        const { data: res, error } = await tryCatch<Promise<Response>, Error>(() => proxy(
+        const { data: res, error } = await tryCatch.withError<Error>()(() => proxy(
             proxyURL,
             {
                 method: c.req.method,

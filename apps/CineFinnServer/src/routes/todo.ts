@@ -144,7 +144,7 @@ const router = new Hono()
                     };
 
                     const promiseFn = async (): Promise<ScrapeInfo<keyof RefRef>> => {
-                        const { data, error } = await tryCatch<Promise<AniWorldSeriesInformations>, Error>(() => scraper.scrapeFunction(url));
+                        const { data, error } = await tryCatch.withError<Error>()(() => scraper.scrapeFunction(url));
                         if (error) {
                             scraperInfo!.state = 'error';
                             scraperInfo!.message = error.message;
