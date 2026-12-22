@@ -9,7 +9,8 @@
 		"build": "pnpm run -r build",
 		"dev:packages": "pnpm run --filter \"./packages/*\" dev",
 		"build:packages": "pnpm run --filter \"./packages/*\" build",
-		"typecheck": "pnpm run -r typecheck"
+		"typecheck": "pnpm run -r typecheck",
+		"test": "pnpm run -r --if-present test"
 	},
 	"keywords": [],
 	"author": "",

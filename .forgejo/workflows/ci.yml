@@ -1,9 +1,9 @@
-name: Typecheck
+name: CI
 
 on: [push, workflow_dispatch]
 
 jobs:
-  typecheck:
+  check:
     runs-on: docker
 
     steps:
@@ -31,8 +31,12 @@ jobs:
 
       - name: Run typecheck
         run: pnpm run typecheck
+
+      - name: Run tests
+        run: pnpm run test
+
   build:
-    needs: [typecheck]
+    needs: [check]
     runs-on: docker
 
     steps:
