@@ -1,8 +1,7 @@
 import { io, Socket } from 'socket.io-client';
-import promiseLimit from 'promise-limit';
-import type { AniWorldSerieCompare } from './utils/compare.js';
+import pLimit from 'p-limit';
 import type { DetailedSeries } from '@cinefinn/types/models/media';
-import Aniworld from './class/Aniworld.js';
+import { DEFAULT_SCRAPE_CONCURRENCY, scrapeSeries } from './utils/scrapeSeries.js';
 import { setupConfigurationManagment } from '@cinefinn/configuration-manager';
 
 let socket: Socket;
@@ -22,7 +21,7 @@ const defaultClientConfig: ClientConfig = {
         url: 'http://localhost:4000',
         authToken: 'SUPER_SECURE-SCRAPER_CLIENT_TOKEN',
     },
-    concurrencyLimit: 10,
+    concurrencyLimit: DEFAULT_SCRAPE_CONCURRENCY,
 }
 
 const config = setupConfigurationManagment<ClientConfig>(defaultClientConfig, [], 'client.config.json');
@@ -49,41 +48,14 @@ socket.on('disconnect', () => {
     console.log('Disconnected from ScraperServer');
 });
 
-const limit = promiseLimit<AniWorldSerieCompare>(config.concurrencyLimit);
+// Environment overrides are strings; 0 means unlimited concurrency.
+const concurrency = Number(config.concurrencyLimit);
+const limit = pLimit(concurrency === 0 ? Infinity : concurrency);
 
 socket.on('scrapeChunk', async (seriesList: DetailedSeries[], refKey: string, cb) => {
     console.log('Received scrapeChunk with', seriesList.length, 'series');
     try {
-        const output = await Promise.all(seriesList.map(async (serie) => {
-            return limit(() => {
-                return new Promise<AniWorldSerieCompare>(async (resolve, reject) => {
-                    try {
-                        const ref = serie.refs[refKey];
-                        if (typeof ref !== 'string') {
-                            return resolve(null as any);
-                        }
-
-                        const world = new Aniworld(ref);
-                        const out = await world.parseInformations();
-
-                        if (out == undefined) {
-                            console.log('Error parsing Aniworld', serie.refs.aniworld);
-                            return resolve(null as any);
-                        }
-
-                        resolve({
-                            UUID: serie.UUID,
-                            title: serie.title,
-                            references: serie.refs,
-                            ...out,
-                        });
-                    } catch (error) {
-                        console.error('Error processing serie:', serie.UUID, error);
-                        reject(error);
-                    }
-                });
-            });
-        }));
+        const output = await limit.map(seriesList, serie => scrapeSeries(serie, refKey));
         console.log('Completed scrapeChunk, sending back results');
         cb(true);
         socket.emit('scrapeChunkResult', output);

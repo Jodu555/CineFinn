@@ -1,13 +1,14 @@
 import type { DetailedEpisode, DetailedMovie, DetailedSeries, Langs, SeriesRefs } from '@cinefinn/types/models/media';
 import type { ExtendedEpisodeDownload, IgnoranceItem } from '@cinefinn/types/shared';
-import type { AniWorldEntity, AniWorldSeriesInformations, ExtendedZoroEpisode } from '@cinefinn/types/scrapers';
+import type { AniWorldEntity, ExtendedZoroEpisode } from '@cinefinn/types/scrapers';
 import * as fs from 'fs';
-import Aniworld from '../class/Aniworld.js';
-import promiseLimit from 'promise-limit';
+import pLimit from 'p-limit';
 import sanitizeFilename from 'sanitize-filename';
 import { io } from '../index.js';
 import type { Socket } from 'socket.io-client';
+import { DEFAULT_SCRAPE_CONCURRENCY, scrapeSeries, type ScrapeResult } from './scrapeSeries.js';
 
+export type { AniWorldSerieCompare } from '@cinefinn/types/shared';
 
 function sanitizeFileName(str: string): string {
     str = sanitizeForWindows(str);
@@ -16,12 +17,6 @@ function sanitizeFileName(str: string): string {
 
 function sanitizeForWindows(str: string): string {
     return str.replaceAll(/[:<>"/\\|?*]+/g, '');
-}
-
-export interface AniWorldSerieCompare extends AniWorldSeriesInformations {
-    UUID: string;
-    title: string;
-    references: SeriesRefs;
 }
 
 interface ZoroSerieCompare {
@@ -112,7 +107,7 @@ async function compareForNewReleasesAniWorldOrSTO(
 ): Promise<ExtendedEpisodeDownload[]> {
 
     const debug = false;
-    const limit = promiseLimit<AniWorldSerieCompare>(10);
+    const limit = pLimit(DEFAULT_SCRAPE_CONCURRENCY);
     const data = series.filter((x) => {
         //Has to be either Aniworld or STO
         if (x.refs[refKey] == undefined || x.refs[refKey] == '') {
@@ -136,7 +131,7 @@ async function compareForNewReleasesAniWorldOrSTO(
 
     // Start socket processing immediately
     const socketPromises = chunks.map((chunk, idx) => {
-        return new Promise<AniWorldSerieCompare[]>((resolve, reject) => {
+        return new Promise<ScrapeResult[]>((resolve, reject) => {
             const socket = sockets[idx % sockets.length];
 
             // Set up timeout to prevent blocking indefinitely
@@ -145,7 +140,7 @@ async function compareForNewReleasesAniWorldOrSTO(
                 reject(new Error(`Socket ${idx} timed out after 5 minutes`));
             }, 5 * 60 * 1000); // 5 minute should be more than enough
 
-            const scrapeResultFn = (compares: AniWorldSerieCompare[]) => {
+            const scrapeResultFn = (compares: ScrapeResult[]) => {
                 clearTimeout(timeout);
                 (socket as any as Socket).off('scrapeChunkResult', scrapeResultFn);
                 resolve(compares);
@@ -168,38 +163,7 @@ async function compareForNewReleasesAniWorldOrSTO(
     });
 
     // Process local chunk in parallel while the sockets crunch themselve
-    const localComparePromise = Promise.all(
-        localChunk.map(async (serie) => {
-            return limit(() => {
-                return new Promise<AniWorldSerieCompare>(async (resolve, reject) => {
-                    try {
-                        const ref = serie.refs[refKey];
-                        if (typeof ref !== 'string' || ref == '') {
-                            return resolve(null as any);
-                        }
-
-                        const world = new Aniworld(ref);
-                        const out = await world.parseInformations();
-
-                        if (out == undefined) {
-                            console.log('Error parsing Aniworld', serie.refs[refKey]);
-                            return resolve(null as any);
-                        }
-
-                        resolve({
-                            UUID: serie.UUID,
-                            title: serie.title,
-                            references: serie.refs,
-                            ...out,
-                        });
-                    } catch (error) {
-                        console.error('Error processing serie:', serie.UUID, error);
-                        reject(error);
-                    }
-                });
-            });
-        })
-    );
+    const localComparePromise = limit.map(localChunk, serie => scrapeSeries(serie, refKey));
 
     // Wait for both local crunching AND all socket workers to complete their work
     const [localCompare, ...socketCompares] = await Promise.all([
@@ -210,7 +174,7 @@ async function compareForNewReleasesAniWorldOrSTO(
     const compare = [
         ...localCompare,
         ...socketCompares.flat()
-    ].filter(Boolean) as AniWorldSerieCompare[];
+    ].filter(result => result != null);
 
     console.log(compare.length, 'Series compared from', data.length, 'Series');
 
