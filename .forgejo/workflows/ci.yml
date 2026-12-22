@@ -16,7 +16,7 @@ jobs:
           node-version-file: .nvmrc
 
       - name: Install pnpm
-        run: npx get-pnpm
+        run: npx --yes get-pnpm@0.2.0
 
       - name: Show versions
         run: |
@@ -45,7 +45,7 @@ jobs:
           node-version-file: .nvmrc
 
       - name: Install pnpm
-        run: npx get-pnpm
+        run: npx --yes get-pnpm@0.2.0
 
       - name: Show versions
         run: |

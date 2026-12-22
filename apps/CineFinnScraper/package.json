@@ -12,25 +12,24 @@
 	"keywords": [],
 	"author": "",
 	"license": "ISC",
-	"packageManager": "pnpm@10.18.1",
 	"dependencies": {
 		"@cinefinn/configuration-manager": "workspace:*",
 		"@cinefinn/honoutils": "workspace:*",
 		"@cinefinn/types": "workspace:*",
 		"@cinefinn/utilities": "workspace:*",
-		"@hono/node-server": "^1.19.5",
-		"axios": "^1.13.1",
-		"cheerio": "^1.1.2",
-		"hono": "^4.12.29",
-		"jsdom": "^27.2.0",
-		"promise-limit": "^2.7.0",
-		"sanitize-filename": "^1.6.3",
-		"socket.io": "^4.8.1",
-		"socket.io-client": "^4.8.1"
+		"@hono/node-server": "catalog:",
+		"axios": "catalog:",
+		"cheerio": "catalog:",
+		"hono": "catalog:",
+		"jsdom": "catalog:",
+		"promise-limit": "catalog:",
+		"sanitize-filename": "catalog:",
+		"socket.io": "catalog:",
+		"socket.io-client": "catalog:"
 	},
 	"devDependencies": {
-		"@types/jsdom": "^27.0.0",
+		"@types/jsdom": "catalog:",
 		"@types/node": "^24.10.1",
-		"tsx": "^4.20.6"
+		"tsx": "catalog:"
 	}
 }

@@ -39,7 +39,6 @@
 	"keywords": [],
 	"author": "",
 	"license": "ISC",
-	"packageManager": "pnpm@10.18.1",
 	"devDependencies": {
 		"@types/node": "^24.10.1"
 	}

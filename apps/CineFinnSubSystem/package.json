@@ -12,18 +12,17 @@
 	"keywords": [],
 	"author": "",
 	"license": "ISC",
-	"packageManager": "pnpm@10.18.1",
 	"dependencies": {
 		"@cinefinn/configuration-manager": "workspace:*",
 		"@cinefinn/types": "workspace:*",
 		"@cinefinn/utilities": "workspace:*",
 		"@cinefinn/honoutils": "workspace:*",
-		"@hono/node-server": "^1.19.5",
-		"hono": "^4.12.29",
-		"socket.io-client": "^4.8.1"
+		"@hono/node-server": "catalog:",
+		"hono": "catalog:",
+		"socket.io-client": "catalog:"
 	},
 	"devDependencies": {
 		"@types/node": "^25.0.1",
-		"tsx": "^4.20.6"
+		"tsx": "catalog:"
 	}
 }
