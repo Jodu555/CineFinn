@@ -60,19 +60,20 @@ const router = new Hono()
                 });
             }
         }
-        const response = await axios.get(url, {
+        const response = await axios.get<Uint8Array>(url, {
             responseType: 'arraybuffer',
         });
         if (response.status != 200) {
             return c.json({ status: 'error', message: 'Could not fetch image' });
         }
 
-        const contentType = response.headers['content-type'] || 'application/octet-stream';
-        const imageBuffer = Buffer.from(response.data);
+        const header = response.headers['content-type'];
+        const contentType = typeof header === 'string' && header ? header : 'application/octet-stream';
+        const imageBuffer = new Uint8Array(response.data);
 
         await imageStorage.set(url, {
             url,
-            data: new Uint8Array(imageBuffer),
+            data: imageBuffer,
             contentType,
             lastFetched: Date.now(),
         });
@@ -80,7 +81,7 @@ const router = new Hono()
         c.header('Content-Type', contentType);
         c.header('Cache-Control', `public, immutable, max-age=${CACHE_TIME_IN_MILLIS / 1000}`);
 
-        return c.body(response.data);
+        return c.body(imageBuffer);
     })
     .get('/transform', async (c) => {
         const query = c.req.query() as Record<string, string>;

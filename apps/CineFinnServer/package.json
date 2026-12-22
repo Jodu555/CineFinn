@@ -45,8 +45,7 @@
 		"zod": "catalog:"
 	},
 	"devDependencies": {
-		"@types/node": "^20.19.19",
-		"@types/nodemailer": "catalog:",
+		"@types/node": "catalog:",
 		"tsx": "catalog:",
 		"typescript": "catalog:"
 	}

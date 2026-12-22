@@ -301,7 +301,7 @@ function registerCommands() {
                         // hash: null,
                     });
                     const imagePath = path.join(getConfig().imagePath, watchableEntity.serie_UUID, 'previewImages', watchableEntity.watchable_UUID, watchableEntity.UUID);
-                    await fs.promises.rmdir(imagePath, { recursive: true });
+                    await fs.promises.rm(imagePath, { recursive: true, force: true });
                     console.log(`Nulled WE(${watchableEntity.UUID}) and deleted Path: ${imagePath}`);
                 }
 
@@ -310,7 +310,7 @@ function registerCommands() {
                     return 'Please provide a UUID to update.';
                 }
 
-                if (args.length > 1) {
+                if (args.length > 2) {
                     return 'Wrong Usage.';
                 }
 

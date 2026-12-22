@@ -56,6 +56,6 @@
 	"author": "",
 	"license": "ISC",
 	"devDependencies": {
-		"@types/node": "^20.19.22"
+		"@types/node": "catalog:"
 	}
 }

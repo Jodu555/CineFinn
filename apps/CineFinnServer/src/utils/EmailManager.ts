@@ -1,12 +1,11 @@
-import crypto from 'crypto';
-import nodemailer from 'nodemailer';
+import { createTransport, type Transporter } from 'nodemailer';
 import { getConfig } from '../config.js';
 import type { Email, EmailDataType, EmailTypes } from '@cinefinn/types/models/user';
 import { accountsTable, emailsTable } from '../database.js';
 import { generateEmailID } from './IdGenerators.js';
 
 export default class EmailManager {
-    transporter: nodemailer.Transporter;
+    transporter: Transporter;
     ready: boolean = false;
     inflight: boolean = false;
     constructor() {
@@ -22,10 +21,9 @@ export default class EmailManager {
             },
         };
 
-        this.transporter = nodemailer.createTransport(config);
+        this.transporter = createTransport(config);
 
-        let outherThis = this;
-        this.transporter.verify(function (error, success) {
+        this.transporter.verify((error, success) => {
             console.log({ error, success });
 
             if (error) {
@@ -33,8 +31,8 @@ export default class EmailManager {
             }
             if (success) {
                 console.log('Email transporter is ready');
-                outherThis.ready = true;
-                outherThis.processEmails();
+                this.ready = true;
+                this.processEmails();
             }
         });
     }

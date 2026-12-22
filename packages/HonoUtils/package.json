@@ -24,7 +24,7 @@
 	"author": "",
 	"license": "ISC",
 	"devDependencies": {
-		"@types/node": "^24.10.1"
+		"@types/node": "catalog:"
 	},
 	"dependencies": {
 		"hono": "catalog:"

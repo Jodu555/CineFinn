@@ -22,7 +22,7 @@
 		"socket.io-client": "catalog:"
 	},
 	"devDependencies": {
-		"@types/node": "^25.0.1",
+		"@types/node": "catalog:",
 		"tsx": "catalog:"
 	}
 }

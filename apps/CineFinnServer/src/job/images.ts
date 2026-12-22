@@ -6,7 +6,7 @@ import { Job } from "./Job.js";
 import { episodesTable, moviesTable, seriesTable, watchableEntitysTable } from "../database.js";
 import { getConfig } from "../config.js";
 import { forEachNonBlockingAsync, getIORedis, watchableUUIDToWatchable } from '../utils.js';
-import { Queue, QueueEvents } from 'bullmq';
+import { Queue } from 'bullmq';
 import type { QueuedPreviewImageGenerationJob, QueuedPreviewImageGenerationJobData, Series, timestamped } from '@cinefinn/types';
 import { getSubSocketByID } from '../sockets/subsystem.socket.js';
 
@@ -95,10 +95,13 @@ export async function generatePreviewImages(job: Job) {
     const previewImageQueue = 'previewImageQueue';
     const connection = getIORedis();
     const queue = new Queue<QueuedPreviewImageGenerationJobData>(previewImageQueue, { connection });
-    //TODO: Here queue.addBulk can be used to add all jobs at once
-    await forEachNonBlockingAsync(queuedJobs, 2, async (p, i) => {
-        await queue.add(p.data.seriesUUID, p.data, { removeOnComplete: false, removeOnFail: false });
-    });
+    try {
+        await forEachNonBlockingAsync(queuedJobs, 2, async ({ data }) => {
+            await queue.add(data.seriesUUID, data, { removeOnComplete: false, removeOnFail: false });
+        });
+    } finally {
+        await queue.close();
+    }
     job.timeEnd('Adding to Queue');
     await job.success();
 }

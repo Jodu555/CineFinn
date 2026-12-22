@@ -371,7 +371,7 @@ async function main() {
                 `Version:              ${config.version}`,
                 `Generator Name:       ${config.generatorName}`,
                 `Redis:                ${config.redisConnection.host}:${config.redisConnection.port}`,
-                `Concurrency:          ${worker.opts.concurrency}`,
+                `Concurrency:          ${worker.concurrency}`,
                 `Use Read Rate:        ${config.useReadRate}`,
                 `Paused:               ${worker.isPaused()}`,
                 '-'.repeat(pad) + ' Information ' + '-'.repeat(pad),
@@ -383,8 +383,8 @@ async function main() {
         'pause',
         'pause',
         'Pauses the worker',
-        () => {
-            worker.pause();
+        async () => {
+            await worker.pause();
             return ['Worker paused.'];
         },
     ));
@@ -393,8 +393,8 @@ async function main() {
         'resume',
         'resume',
         'Resumes the worker',
-        () => {
-            worker.resume();
+        async () => {
+            await worker.resume();
             return ['Worker resumed.'];
         },
     ));
@@ -411,7 +411,6 @@ async function main() {
             if (isNaN(value) || value < 1) return ['Please provide a positive integer for concurrency.'];
 
             worker.concurrency = value;
-            worker.opts.concurrency = value;
             return [`Worker concurrency set to ${value}.`];
         },
     ));
