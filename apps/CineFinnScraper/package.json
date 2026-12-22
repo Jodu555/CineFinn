@@ -7,6 +7,7 @@
 	"scripts": {
 		"dev": "tsx watch src/index.ts",
 		"build": "tsc",
+		"test": "tsx --test test/*.test.ts",
 		"typecheck": "tsc --noEmit"
 	},
 	"keywords": [],
@@ -19,10 +20,9 @@
 		"@cinefinn/utilities": "workspace:*",
 		"@hono/node-server": "catalog:",
 		"axios": "catalog:",
-		"cheerio": "catalog:",
 		"hono": "catalog:",
 		"jsdom": "catalog:",
-		"promise-limit": "catalog:",
+		"p-limit": "catalog:",
 		"sanitize-filename": "catalog:",
 		"socket.io": "catalog:",
 		"socket.io-client": "catalog:"
