@@ -12,7 +12,7 @@ import { trimTrailingSlash } from 'hono/trailing-slash';
 import { Server } from 'socket.io';
 import { io as Client, Socket } from 'socket.io-client';
 import { getAniworldReleaseFromFile as getAniworldReleasesFromFile } from './releases/aniworldReleases.js';
-import { calendarRouter } from './releases/router.js';
+import { releasesRouter } from './releases/router.js';
 import { getStoReleaseFromFile as getStoReleasesFromFile } from './releases/stoReleases.js';
 import Aniworld from './class/Aniworld.js';
 import { DownloaderConnector } from './class/DownloaderConnector.js';
@@ -45,7 +45,7 @@ const app = new Hono({
         }
         return c.json({ message: 'Unauthorized access (wrong or missing ptoken)' }, 401);
     })
-    .route('/releases', calendarRouter)
+    .route('/releases', releasesRouter)
     .get('/humanIntervention', async (c) => {
         return c.json(getHumanInterventionList());
     })
@@ -252,21 +252,21 @@ async function checkForUpdates(jobUUID: string, index: DetailedSeries[], smart =
     if (smart) {
         const thirtyDaysAgo = Date.now() - 1000 * 60 * 60 * 24 * 30;
 
-        time('Getting Calendars');
-        const aniworldCalendar = await getAniworldReleasesFromFile();
-        const stoCalendar = await getStoReleasesFromFile();
-        timeEnd('Getting Calendars');
+        time('Getting Releases');
+        const aniworldReleases = await getAniworldReleasesFromFile();
+        const stoReleases = await getStoReleasesFromFile();
+        timeEnd('Getting Releases');
 
-        log('Calendars Loaded:', Object.keys(aniworldCalendar).length, 'Aniworld', Object.keys(stoCalendar).length, 'STO');
+        log('Releases Loaded:', Object.keys(aniworldReleases).length, 'Aniworld', Object.keys(stoReleases).length, 'STO');
 
         const relevantSeriesUUIDs = new Set<string>();
 
         time('Filtering Relevant Series');
-        Object.entries(aniworldCalendar).forEach(([crawlTimestamp, calendarEntry]) => {
+        Object.entries(aniworldReleases).forEach(([crawlTimestamp, releasesEntry]) => {
             if (+crawlTimestamp < thirtyDaysAgo) {
                 return;
             }
-            const entryRelevantSeriesUUIDs = calendarEntry
+            const entryRelevantSeriesUUIDs = releasesEntry
                 .map(x => index.find(y => (y.refs.aniworld || '').includes(x.parsed.serieSlug))?.UUID)
                 .filter(x => x != null && x != undefined);
 
@@ -274,11 +274,11 @@ async function checkForUpdates(jobUUID: string, index: DetailedSeries[], smart =
                 relevantSeriesUUIDs.add(x);
             });
         });
-        Object.entries(stoCalendar).forEach(([crawlTimestamp, calendarEntry]) => {
+        Object.entries(stoReleases).forEach(([crawlTimestamp, releasesEntry]) => {
             if (+crawlTimestamp < thirtyDaysAgo) {
                 return;
             }
-            const entryRelevantSeriesUUIDs = calendarEntry
+            const entryRelevantSeriesUUIDs = releasesEntry
                 .map(x => index.find(y => (y.refs.sto || '').includes(x.parsed.serieSlug))?.UUID)
                 .filter(x => x != null && x != undefined);
 

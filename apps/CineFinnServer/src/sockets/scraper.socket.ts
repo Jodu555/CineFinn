@@ -138,12 +138,12 @@ export async function getReleases(): Promise<{
         aniworld: Releases<AniworldReleaseEntry>;
         sto: Releases<StoReleaseEntry>;
     }>((resolve, reject) => {
-        scraperSocket.timeout(5000).emit('getReleases', async (err, calendarMap) => {
+        scraperSocket.timeout(5000).emit('getReleases', async (err, releasesMap) => {
             if (err) {
                 reject(err);
                 return;
             }
-            resolve(calendarMap);
+            resolve(releasesMap);
         });
     });
     return releaseMap;

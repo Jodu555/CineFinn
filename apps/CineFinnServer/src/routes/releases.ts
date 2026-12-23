@@ -68,4 +68,4 @@ const router = new Hono()
         return c.json(aniworldEntrys.filter(x => x.serieID != undefined));
     })
 
-export { router as calendarRouter };
+export { router as releasesRouter };

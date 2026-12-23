@@ -17,7 +17,7 @@ import { Job } from './job/Job.js';
 import { authRouter } from './middleware/auth.js';
 import { metricsRouter, registerMetrics } from './middleware/ownPrometheus.js';
 import { adminRouter } from './routes/admin/admin.js';
-import { calendarRouter } from './routes/calendar.js';
+import { releasesRouter } from './routes/releases.js';
 import { franchiseRouter } from './routes/franchise.js';
 import { healthRouter } from './routes/health.js';
 import { imageRouter } from './routes/image.js';
@@ -93,7 +93,7 @@ export const app = new Hono({
     .route('/previewImages', previewImagesRouter)
     .route('/recommendations', recommendationRouter)
     .route('/franchise', franchiseRouter)
-    .route('/calendar', calendarRouter)
+    .route('/releases', releasesRouter)
     .route('/video', videoRouter);
 
 export type definedSocket = Socket<AnythingToServerEvents, ServerToAnythingEvents, InterServerEvents, SocketData<Account | (Account & timestamped)>>;
