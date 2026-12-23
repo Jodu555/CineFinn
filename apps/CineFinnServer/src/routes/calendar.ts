@@ -4,12 +4,12 @@ import { getFrontEndSeries } from "./index.js";
 
 const router = new Hono()
     .get('/', async (c) => {
-        const calendarMap = await getReleases();
-        if (calendarMap == undefined) {
+        const releasesMap = await getReleases();
+        if (releasesMap == undefined) {
             return c.json({ message: 'Scraper Socket not connected Calendar not available' }, 400);
         }
 
-        type newCalendarEntry = {
+        type newReleaseEntry = {
             type: 'aniworld' | 'sto';
             ts: number;
             title: string;
@@ -21,7 +21,7 @@ const router = new Hono()
             serieID: string;
         }
 
-        const aniworldEntrys = [] as newCalendarEntry[];
+        const aniworldEntrys = [] as newReleaseEntry[];
 
 
         /**
@@ -31,8 +31,8 @@ const router = new Hono()
 
         const series = await getFrontEndSeries();
 
-        [...Object.entries(calendarMap.aniworld), ...Object.entries(calendarMap.sto)].forEach(([calendarTimestamp, calendarEntry]) => {
-            const newCalEntrys = calendarEntry.map(e => {
+        [...Object.entries(releasesMap.aniworld), ...Object.entries(releasesMap.sto)].forEach(([releaseTimestamp, releaseEntry]) => {
+            const newRelEntrys = releaseEntry.map(e => {
                 const slug = e.parsed.serieSlug;
                 let serieID = slugMap.get(slug);
                 if (serieID == undefined) {
@@ -51,8 +51,8 @@ const router = new Hono()
                 }
                 return {
                     type: e.type,
-                    ts: calendarTimestamp,
-                    date: new Date(+calendarTimestamp).toLocaleString(),
+                    ts: releaseTimestamp,
+                    date: new Date(+releaseTimestamp).toLocaleString(),
                     title: e.title,
                     slug: slug,
                     href: e.href,
@@ -60,9 +60,9 @@ const router = new Hono()
                     episode: e.parsed.episode,
                     filmID: e.parsed.filmID,
                     serieID: serieID,
-                } as any as newCalendarEntry;
+                } as any as newReleaseEntry;
             });
-            aniworldEntrys.push(...newCalEntrys);
+            aniworldEntrys.push(...newRelEntrys);
         });
 
         return c.json(aniworldEntrys.filter(x => x.serieID != undefined));
