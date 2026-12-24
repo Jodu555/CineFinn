@@ -10,8 +10,8 @@ export type CalendarDate = string;
  */
 export type CalendarTime = String;
 
-export interface Calendar {
-    [key: CalendarDate]: CalendarEpisode[];
+export interface Calendar<T = CalendarEpisode> {
+    [key: CalendarDate]: T[];
 }
 
 export interface CalendarEpisode {
