@@ -16,13 +16,13 @@ const router = new Hono()
     })
     .get('/store/aniworld', async (c) => {
         console.time('Store Aniworld Releases');
-        const releases = await storeAniworldCalendar();
+        const calendars = await storeAniworldCalendar();
         console.timeEnd('Store Aniworld Releases');
-        return c.json(releases);
+        return c.json(calendars);
     })
     .get('/show/aniworld', async (c) => {
-        const releases = await getAniworldCalendarFromFile();
-        return c.json(releases);
+        const calendars = await getAniworldCalendarFromFile();
+        return c.json(calendars);
     });
 
 export { router as calendarsRouter };
