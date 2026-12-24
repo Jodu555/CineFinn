@@ -21,6 +21,7 @@ import { compareForNewReleases } from './utils/compare.js';
 import { callJob, getHumanInterventionList, getPtoken, setCoreSocket, setHumanInterventionList, setPtoken } from './utils/utils.js';
 import { getAniworldCalendarFromFile, storeAniworldCalendar } from './calendar/aniworldCalendar.js';
 import { calendarsRouter } from './calendar/router.js';
+import { getSTOCalendarFromFile } from './calendar/stoCalendar.js';
 
 setPtoken(crypto.randomUUID().replaceAll('-', ''))
 
@@ -106,7 +107,6 @@ const httpServer = serve({
 
     // await wait(1000 * 10);
     // const output = await compareForNewReleases(mockIndex, [], { aniworld: true, sto: true, zoro: false });
-    await storeAniworldCalendar();
 });
 
 
@@ -204,11 +204,11 @@ socket.on('getHumanInterventionList', async (cb) => {
 })
 
 socket.on('getCalendars', async (cb) => {
-    const aniworldReleases = await getAniworldCalendarFromFile();
-    // const stoReleases = await getStoCalendarsFromFile();
+    const aniworldCalendar = await getAniworldCalendarFromFile();
+    const stoCalendar = await getSTOCalendarFromFile();
     cb({
-        aniworld: aniworldReleases,
-        sto: {},
+        aniworld: aniworldCalendar,
+        sto: stoCalendar,
     });
 })
 

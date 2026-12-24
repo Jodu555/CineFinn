@@ -3,7 +3,7 @@ import jsdom from 'jsdom';
 import fs from 'fs';
 import path from 'path';
 import type { Calendar, CalendarDate, CalendarEpisode, Langs } from '@cinefinn/types';
-import type { AniworldCalendarAPIResponse } from './types.js';
+import type { AniworldCalendarAPIResponse } from './aniworldTypes.js';
 
 function aniworldApiResponseToLanguage(episode: AniworldCalendarAPIResponse): Langs {
     switch (episode.track.key) {
@@ -29,7 +29,7 @@ async function getAniworldCalendar() {
         for (const episode of calendar) {
             const href = decodeURIComponent(episode.url);
             /**
-             * The Parts of the href or url = `['', 'anime', 'slug', 'staffel-x']`
+             * The Parts of the href or url = `['', 'anime' || 'serie', 'slug', 'staffel-x']`
              */
             const hrefParts = href.split('/');
             const slug = hrefParts[2];

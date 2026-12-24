@@ -1,0 +1,106 @@
+import axios from 'axios';
+import jsdom from 'jsdom';
+import fs from 'fs';
+import path from 'path';
+import type { Calendar, CalendarDate, CalendarEpisode, Langs } from '@cinefinn/types';
+import type { STOCalendarAPIResponse } from './stoTypes.js';
+
+function stoApiResponseToLanguage(episode: STOCalendarAPIResponse): Langs {
+    switch (episode.language) {
+        case 'Deutsch': return 'GerDub';
+        case 'Englisch': return 'EngSub';
+        default: throw new Error(`Unkown Episode track key ${episode.language} not parsable in Langs`);
+    }
+}
+
+async function getSTOCalendar() {
+    const response = await axios.get<{ [key: CalendarDate]: STOCalendarAPIResponse[] }>('https://aniworld.to/api/calendar?v=1797978637853');
+
+    const calendarResponse = response.data;
+
+    const finalCalendar = {} as Calendar;
+
+    for (const calendarDateKey in calendarResponse) {
+        const calendar = calendarResponse[calendarDateKey];
+
+        for (const episode of calendar) {
+            const href = decodeURIComponent(episode.url);
+            /**
+             * The Parts of the href or url = `['', 'anime' || 'serie', 'slug', 'staffel-x']`
+             */
+            const hrefParts = href.split('/');
+            const slug = hrefParts[2];
+
+            const calendarEpisode = {
+                title: episode.title,
+                time: episode.time,
+                slug,
+                season: episode.season,
+                episode: episode.episode,
+                movie: episode.season == 0 ? episode.episode : 0,
+                languages: [stoApiResponseToLanguage(episode)]
+            } satisfies CalendarEpisode;
+
+            if (!finalCalendar[calendarDateKey]) {
+                finalCalendar[calendarDateKey] = [calendarEpisode]
+                continue;
+            }
+
+            const existingEpisode = finalCalendar[calendarDateKey].find(ep =>
+                ep.title === calendarEpisode.title &&
+                ep.slug === calendarEpisode.slug &&
+                ep.season === calendarEpisode.season &&
+                ep.episode === calendarEpisode.episode &&
+                ep.movie === calendarEpisode.movie
+            );
+            if (!existingEpisode) {
+                finalCalendar[calendarDateKey].push(calendarEpisode);
+                continue;
+            }
+
+            existingEpisode.languages.push(...calendarEpisode.languages);
+        }
+
+    }
+
+    return finalCalendar;
+
+}
+
+const filePath = path.join(process.cwd(), 'aniworldCalendar.json');
+
+export async function storeSTOCalendar() {
+    const newCalendar = await getSTOCalendar();
+    const calendar = await getSTOCalendarFromFile();
+
+    const touchedDates = new Set<string>();
+
+    const finalCalendar = {} as Calendar;
+
+    for (const dateKey in calendar) {
+        touchedDates.add(dateKey);
+        if (newCalendar[dateKey]) {
+            finalCalendar[dateKey] = newCalendar[dateKey];
+        } else {
+            finalCalendar[dateKey] = calendar[dateKey];
+        }
+    }
+
+    for (const dateKey in newCalendar) {
+        if (!touchedDates.has(dateKey)) {
+            finalCalendar[dateKey] = newCalendar[dateKey];
+        }
+    }
+    await fs.promises.writeFile(filePath, JSON.stringify(finalCalendar, null, 2));
+
+    return finalCalendar;
+}
+
+export async function getSTOCalendarFromFile() {
+    if (fs.existsSync(filePath) == false) {
+        await fs.promises.writeFile(filePath, JSON.stringify({}, null, 2));
+    }
+    const fileData = await fs.promises.readFile(filePath, 'utf-8');
+    const releases = JSON.parse(fileData) as Calendar;
+    return releases;
+}
