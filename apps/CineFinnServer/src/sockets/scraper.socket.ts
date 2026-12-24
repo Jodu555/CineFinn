@@ -1,5 +1,5 @@
 
-import type { AniworldReleaseEntry, Releases, StoReleaseEntry } from "@cinefinn/types";
+import type { AniworldReleaseEntry, Calendar, Releases, StoReleaseEntry } from "@cinefinn/types";
 import type { Account } from "@cinefinn/types/models/user";
 import type { ExtendedEpisodeDownload, timestamped } from "@cinefinn/types/shared";
 import type { AuthHandshakeScraper, InterServerEvents, ScraperToServerEvents, ServerToScraperEvents, SocketAuthDataScraper } from "@cinefinn/types/socket";
@@ -134,19 +134,24 @@ export async function getReleases(): Promise<{
     if (scraperSocket == null) {
         return undefined;
     }
-    const releaseMap = await new Promise<{
-        aniworld: Releases<AniworldReleaseEntry>;
-        sto: Releases<StoReleaseEntry>;
-    }>((resolve, reject) => {
-        scraperSocket.timeout(5000).emit('getReleases', async (err, releasesMap) => {
-            if (err) {
-                reject(err);
-                return;
-            }
-            resolve(releasesMap);
-        });
-    });
+    const releaseMap = await scraperSocket.timeout(5000).emitWithAck('getReleases');
     return releaseMap;
+}
+
+/**
+ * Gets the Calendars from the Scraper Socket
+ * @returns undefined if the sracper socket is not connected
+ */
+export async function getCalendars(): Promise<{
+    aniworld: Calendar;
+    sto: Calendar;
+} | undefined> {
+    const scraperSocket = await getScraperSocket();
+    if (scraperSocket == null) {
+        return undefined;
+    }
+    const calendarsMap = await scraperSocket.timeout(5000).emitWithAck('getCalendars');
+    return calendarsMap;
 }
 
 /**
@@ -158,11 +163,7 @@ export async function getHumanInterventionList() {
     if (scraperSocket == null) {
         return undefined;
     }
-    const humanInterventionList = await new Promise<ExtendedEpisodeDownload[]>((resolve) => {
-        scraperSocket.emit('getHumanInterventionList', (list) => {
-            resolve(list);
-        });
-    });
+    const humanInterventionList = await scraperSocket.timeout(10000).emitWithAck('getHumanInterventionList');
     return humanInterventionList;
 }
 

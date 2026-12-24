@@ -19,7 +19,7 @@ import { DownloaderConnector } from './class/DownloaderConnector.js';
 import { getConfig } from './config.js';
 import { compareForNewReleases } from './utils/compare.js';
 import { callJob, getHumanInterventionList, getPtoken, setCoreSocket, setHumanInterventionList, setPtoken } from './utils/utils.js';
-import { storeAniworldCalendar } from './calendar/aniworldCalendar.js';
+import { getAniworldCalendarFromFile, storeAniworldCalendar } from './calendar/aniworldCalendar.js';
 import { calendarsRouter } from './calendar/router.js';
 
 setPtoken(crypto.randomUUID().replaceAll('-', ''))
@@ -201,6 +201,15 @@ socket.on('getReleases', async (cb) => {
 socket.on('getHumanInterventionList', async (cb) => {
     const humanInterventionList = getHumanInterventionList();
     cb(humanInterventionList);
+})
+
+socket.on('getCalendars', async (cb) => {
+    const aniworldReleases = await getAniworldCalendarFromFile();
+    // const stoReleases = await getStoCalendarsFromFile();
+    cb({
+        aniworld: aniworldReleases,
+        sto: {},
+    });
 })
 
 async function checkForUpdates(jobUUID: string, index: DetailedSeries[], smart = false, alreadyCheckedForUpdates: string[] = []) {

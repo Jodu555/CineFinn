@@ -6,6 +6,7 @@ import type { SocketAuthData } from "./auth.js";
 import type { SubSystem, DiskStats, Overview, ClientInfo, RequestFileData, FileChunkData, FileStartData, ErrorData, UploadCompleteData } from "./subsystem.js";
 import type * as fs from "fs";
 import type { FranchiseDataExtended } from "../models/franchise.js";
+import type { Calendar } from "../scrapers/calendar.js";
 
 export type rmvcActions = 'play' | 'pause' | 'forward' | 'backward' | 'nextEp' | 'prevEp' | 'volHigh' | 'volDown';
 
@@ -58,6 +59,7 @@ export interface ServerToScraperEvents {
     'checkSerieForUpdates': (serieUUID: string, callback: (output: CheckForUpdatesOutput | undefined) => void) => void;
     'getReleases': (callback: (releasesMap: { aniworld: Releases<AniworldReleaseEntry>, sto: Releases<StoReleaseEntry> }) => void) => void;
     'getHumanInterventionList': (callback: (list: ExtendedEpisodeDownload[]) => void) => void;
+    'getCalendars': (callback: (calendarsMap: { aniworld: Calendar, sto: Calendar }) => void) => void;
 }
 
 export interface CheckForUpdatesOutput {
