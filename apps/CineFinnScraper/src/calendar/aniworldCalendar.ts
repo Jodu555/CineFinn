@@ -2,32 +2,8 @@ import axios from 'axios';
 import jsdom from 'jsdom';
 import fs from 'fs';
 import path from 'path';
-import type { Langs } from '@cinefinn/types';
+import type { Calendar, CalendarDate, CalendarEpisode, Langs } from '@cinefinn/types';
 import type { AniworldCalendarAPIResponse } from './types.js';
-/**
- * In format of YYYY-MM-DD so for example 2026-12-25
- */
-type CalendarDate = string;
-
-/**
- * If format of HH:MM 24hr format so for example 16:40
- */
-type CalendarTime = String;
-
-interface Calendar {
-    [key: CalendarDate]: CalendarEpisode[];
-}
-
-interface CalendarEpisode {
-    href: string;
-    title: string;
-    time: CalendarTime
-    season: number;
-    episode: number;
-    movie: number;
-    languages: Langs[];
-}
-
 
 function aniworldApiResponseToLanguage(episode: AniworldCalendarAPIResponse): Langs {
     switch (episode.track.key) {
