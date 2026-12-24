@@ -11,9 +11,9 @@ import { cors } from 'hono/cors';
 import { trimTrailingSlash } from 'hono/trailing-slash';
 import { Server } from 'socket.io';
 import { io as Client, Socket } from 'socket.io-client';
-import { getAniworldReleaseFromFile as getAniworldReleasesFromFile } from './releases/aniworldReleases.js';
+import { getAniworldReleaseFromFile as getAniworldReleasesFromFile, storeAniworldRelease } from './releases/aniworldReleases.js';
 import { releasesRouter } from './releases/router.js';
-import { getStoReleaseFromFile as getStoReleasesFromFile } from './releases/stoReleases.js';
+import { getStoReleaseFromFile as getStoReleasesFromFile, storeStoRelease } from './releases/stoReleases.js';
 import Aniworld from './class/Aniworld.js';
 import { DownloaderConnector } from './class/DownloaderConnector.js';
 import { getConfig } from './config.js';
@@ -21,7 +21,7 @@ import { compareForNewReleases } from './utils/compare.js';
 import { callJob, getHumanInterventionList, getPtoken, setCoreSocket, setHumanInterventionList, setPtoken } from './utils/utils.js';
 import { getAniworldCalendarFromFile, storeAniworldCalendar } from './calendar/aniworldCalendar.js';
 import { calendarsRouter } from './calendar/router.js';
-import { getSTOCalendarFromFile } from './calendar/stoCalendar.js';
+import { getStoCalendarFromFile, storeStoCalendar } from './calendar/stoCalendar.js';
 
 setPtoken(crypto.randomUUID().replaceAll('-', ''))
 
@@ -107,6 +107,12 @@ const httpServer = serve({
 
     // await wait(1000 * 10);
     // const output = await compareForNewReleases(mockIndex, [], { aniworld: true, sto: true, zoro: false });
+
+    await storeAniworldCalendar();
+    await storeAniworldRelease();
+
+    await storeStoCalendar();
+    await storeStoRelease();
 });
 
 
@@ -205,7 +211,7 @@ socket.on('getHumanInterventionList', async (cb) => {
 
 socket.on('getCalendars', async (cb) => {
     const aniworldCalendar = await getAniworldCalendarFromFile();
-    const stoCalendar = await getSTOCalendarFromFile();
+    const stoCalendar = await getStoCalendarFromFile();
     cb({
         aniworld: aniworldCalendar,
         sto: stoCalendar,

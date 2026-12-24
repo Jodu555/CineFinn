@@ -1,17 +1,17 @@
 import { Hono } from "hono";
 import { getAniworldCalendarFromFile, storeAniworldCalendar } from "./aniworldCalendar.js";
-import { getSTOCalendarFromFile, storeSTOCalendar } from "./stoCalendar.js";
+import { getStoCalendarFromFile, storeStoCalendar } from "./stoCalendar.js";
 
 const router = new Hono()
     .get('/store/sto', async (c) => {
         console.time('Store STO Releases');
-        const calendars = await storeSTOCalendar();
+        const calendars = await storeStoCalendar();
         console.timeEnd('Store STO Releases');
         return c.json(calendars);
         return c.json({});
     })
     .get('/show/sto', async (c) => {
-        const calendars = await getSTOCalendarFromFile();
+        const calendars = await getStoCalendarFromFile();
         return c.json(calendars);
         return c.json({});
     })

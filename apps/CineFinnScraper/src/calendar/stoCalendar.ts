@@ -9,12 +9,12 @@ function stoApiResponseToLanguage(episode: STOCalendarAPIResponse): Langs {
     switch (episode.language) {
         case 'Deutsch': return 'GerDub';
         case 'Englisch': return 'EngSub';
-        default: throw new Error(`Unkown Episode track key ${episode.language} not parsable in Langs`);
+        default: throw new Error(`Unkown Episode language "${episode.language}" not parsable in Langs`);
     }
 }
 
 async function getSTOCalendar() {
-    const response = await axios.get<{ [key: CalendarDate]: STOCalendarAPIResponse[] }>('https://aniworld.to/api/calendar?v=1797978637853');
+    const response = await axios.get<{ [key: CalendarDate]: STOCalendarAPIResponse[] }>('http://186.2.175.5/api/calendar');
 
     const calendarResponse = response.data;
 
@@ -67,11 +67,11 @@ async function getSTOCalendar() {
 
 }
 
-const filePath = path.join(process.cwd(), 'aniworldCalendar.json');
+const filePath = path.join(process.cwd(), 'stoCalendar.json');
 
-export async function storeSTOCalendar() {
+export async function storeStoCalendar() {
     const newCalendar = await getSTOCalendar();
-    const calendar = await getSTOCalendarFromFile();
+    const calendar = await getStoCalendarFromFile();
 
     const touchedDates = new Set<string>();
 
@@ -96,7 +96,7 @@ export async function storeSTOCalendar() {
     return finalCalendar;
 }
 
-export async function getSTOCalendarFromFile() {
+export async function getStoCalendarFromFile() {
     if (fs.existsSync(filePath) == false) {
         await fs.promises.writeFile(filePath, JSON.stringify({}, null, 2));
     }
