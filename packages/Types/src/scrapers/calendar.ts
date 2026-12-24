@@ -15,7 +15,7 @@ export interface Calendar {
 }
 
 export interface CalendarEpisode {
-    href: string;
+    slug: string;
     title: string;
     time: CalendarTime
     season: number;

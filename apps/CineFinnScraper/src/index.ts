@@ -106,7 +106,7 @@ const httpServer = serve({
 
     // await wait(1000 * 10);
     // const output = await compareForNewReleases(mockIndex, [], { aniworld: true, sto: true, zoro: false });
-
+    await storeAniworldCalendar();
 });
 
 

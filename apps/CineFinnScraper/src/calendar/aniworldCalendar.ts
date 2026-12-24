@@ -27,11 +27,17 @@ async function getAniworldCalendar() {
         const calendar = calendarResponse[calendarDateKey];
 
         for (const episode of calendar) {
+            const href = decodeURIComponent(episode.url);
+            /**
+             * The Parts of the href or url = `['', 'anime', 'slug', 'staffel-x']`
+             */
+            const hrefParts = href.split('/');
+            const slug = hrefParts[2];
 
             const calendarEpisode = {
                 title: episode.title,
                 time: episode.time,
-                href: decodeURIComponent(episode.url),
+                slug,
                 season: episode.season,
                 episode: episode.episode,
                 movie: episode.season == 0 ? episode.episode : 0,
@@ -45,7 +51,7 @@ async function getAniworldCalendar() {
 
             const existingEpisode = finalCalendar[calendarDateKey].find(ep =>
                 ep.title === calendarEpisode.title &&
-                ep.href === calendarEpisode.href &&
+                ep.slug === calendarEpisode.slug &&
                 ep.season === calendarEpisode.season &&
                 ep.episode === calendarEpisode.episode &&
                 ep.movie === calendarEpisode.movie
