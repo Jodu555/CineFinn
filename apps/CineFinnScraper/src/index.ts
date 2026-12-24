@@ -19,7 +19,8 @@ import { DownloaderConnector } from './class/DownloaderConnector.js';
 import { getConfig } from './config.js';
 import { compareForNewReleases } from './utils/compare.js';
 import { callJob, getHumanInterventionList, getPtoken, setCoreSocket, setHumanInterventionList, setPtoken } from './utils/utils.js';
-import { getAniworldCalendar } from './calendar/aniworldCalendar.js';
+import { storeAniworldCalendar } from './calendar/aniworldCalendar.js';
+import { calendarsRouter } from './calendar/router.js';
 
 setPtoken(crypto.randomUUID().replaceAll('-', ''))
 
@@ -34,7 +35,7 @@ const app = new Hono({
     .use(trimTrailingSlash())
     .use(ownLogger(console.log, ['/socket.io']))
     .use(async (c, next) => {
-        if (c.req.path.includes('/releases/store')) {
+        if (c.req.path.includes('/releases/store') || c.req.path.includes('/calendars/store')) {
             await next();
             return;
         }
@@ -47,6 +48,7 @@ const app = new Hono({
         return c.json({ message: 'Unauthorized access (wrong or missing ptoken)' }, 401);
     })
     .route('/releases', releasesRouter)
+    .route('/calendars', calendarsRouter)
     .get('/humanIntervention', async (c) => {
         return c.json(getHumanInterventionList());
     })
@@ -104,8 +106,6 @@ const httpServer = serve({
 
     // await wait(1000 * 10);
     // const output = await compareForNewReleases(mockIndex, [], { aniworld: true, sto: true, zoro: false });
-
-    await getAniworldCalendar();
 
 });
 
