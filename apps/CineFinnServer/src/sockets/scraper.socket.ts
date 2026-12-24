@@ -163,7 +163,7 @@ export async function getHumanInterventionList() {
     if (scraperSocket == null) {
         return undefined;
     }
-    const humanInterventionList = await scraperSocket.timeout(10000).emitWithAck('getHumanInterventionList');
+    const humanInterventionList = await scraperSocket.timeout(5000).emitWithAck('getHumanInterventionList');
     return humanInterventionList;
 }
 
