@@ -44,3 +44,7 @@ allowBuilds:
   msgpackr-extract: true
   protobufjs: true
   sharp: true
+
+permissions:
+  vue-router:
+    skills: false

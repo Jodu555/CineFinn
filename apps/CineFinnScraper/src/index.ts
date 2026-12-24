@@ -19,6 +19,7 @@ import { DownloaderConnector } from './class/DownloaderConnector.js';
 import { getConfig } from './config.js';
 import { compareForNewReleases } from './utils/compare.js';
 import { callJob, getHumanInterventionList, getPtoken, setCoreSocket, setHumanInterventionList, setPtoken } from './utils/utils.js';
+import { getAniworldCalendar } from './calendar/aniworldCalendar.js';
 
 setPtoken(crypto.randomUUID().replaceAll('-', ''))
 
@@ -103,6 +104,8 @@ const httpServer = serve({
 
     // await wait(1000 * 10);
     // const output = await compareForNewReleases(mockIndex, [], { aniworld: true, sto: true, zoro: false });
+
+    await getAniworldCalendar();
 
 });
 
