@@ -107,61 +107,67 @@ const router = new Hono()
         const minDate = today.subtract({ months: MONTH_RANGE });
         const maxDate = today.add({ months: MONTH_RANGE });
 
-        Object.entries(augmentedCalendar).forEach(async ([calendarDate, augmentedCalendarEpisodes]) => {
-            for (const episode of augmentedCalendarEpisodes) {
+        await Promise.all(
+            Object.entries(augmentedCalendar).map(async ([calendarDate, augmentedCalendarEpisodes]) => {
+                for (const episode of augmentedCalendarEpisodes) {
 
-                const episodeDateTime = Temporal.PlainDateTime.from(`${calendarDate}T${episode.time}`);
+                    const episodeDateTime = Temporal.PlainDateTime.from(`${calendarDate}T${episode.time}`);
 
-                console.log(calendarDate, episode.time)
-                console.log(episodeDateTime.toLocaleString());
-
-                const isAfterMin = Temporal.PlainDate.compare(episodeDateTime, minDate) >= 0;
-                const isBeforeMax = Temporal.PlainDate.compare(episodeDateTime, maxDate) <= 0;
-
-                if (!isAfterMin || !isBeforeMax) {
-                    console.log(`Skipping Calendar Day: Out of "${MONTH_RANGE}" months Bounds`)
                     console.log(calendarDate, episode.time)
                     console.log(episodeDateTime.toLocaleString());
-                    return;
-                }
 
-                const localTimeZone = Temporal.Now.timeZoneId();
-                const localTimestamp = episodeDateTime.toZonedDateTime(localTimeZone).epochMilliseconds;
+                    const isAfterMin = Temporal.PlainDate.compare(episodeDateTime, minDate) >= 0;
+                    const isBeforeMax = Temporal.PlainDate.compare(episodeDateTime, maxDate) <= 0;
 
-                const watchable = await getWatchableByAugmentedCalendarEpisode(episode);
-                let watched_percent = 0;
-                let watchable_UUID = undefined;
-                if (watchable !== null) {
-                    watchable_UUID = watchable.UUID;
-                    const watchHistory = await watchHistoryTable.getOne({
-                        series_UUID: episode.seriesUUID,
-                        watchable_UUID: watchable_UUID,
-                        unique: true,
-                    })
+                    if (!isAfterMin || !isBeforeMax) {
+                        console.log(`Skipping Calendar Day: Out of "${MONTH_RANGE}" months Bounds`)
+                        console.log(calendarDate, episode.time)
+                        console.log(episodeDateTime.toLocaleString());
+                        return;
+                    }
 
-                    const watchableEntitys = await watchableEntitysTable.get({
+                    const localTimeZone = Temporal.Now.timeZoneId();
+                    const localTimestamp = episodeDateTime.toZonedDateTime(localTimeZone).epochMilliseconds;
+
+                    const watchable = await getWatchableByAugmentedCalendarEpisode(episode);
+                    let watched_percent = 0;
+                    let watchable_UUID = undefined;
+                    if (watchable !== null && watchable !== undefined) {
+                        console.log(watchable);
+                        watchable_UUID = watchable.UUID;
+                        const watchHistory = await watchHistoryTable.getOne({
+                            series_UUID: episode.seriesUUID,
+                            watchable_UUID: watchable_UUID,
+                            unique: true,
+                        })
+
+                        if (watchHistory !== null) {
+                            const watchableEntitys = await watchableEntitysTable.get({
+                                serie_UUID: episode.seriesUUID,
+                                watchable_UUID: watchable_UUID,
+                                unique: true,
+                            })
+                            const avgRuntime = getAverageRuntime(watchableEntitys);
+
+                            const percent = (watchHistory?.watchTime / avgRuntime) * 100;
+
+                            watched_percent = Math.min(percent, 100);
+                        }
+                    }
+
+                    events.push({
+                        UUID: episode.UUID,
                         serie_UUID: episode.seriesUUID,
-                        watchable_UUID: watchable_UUID,
-                        unique: true,
+                        release_date: localTimestamp,
+                        episode_IDX: episode.episode,
+                        season_IDX: episode.season,
+                        watched_percent,
+                        watchable_UUID,
+                        languages: episode.languages
                     })
-
-                    getAverageRuntime(watchableEntitys);
-
                 }
-
-                events.push({
-                    UUID: episode.UUID,
-                    serie_UUID: episode.seriesUUID,
-                    release_date: localTimestamp,
-                    episode_IDX: episode.episode,
-                    season_IDX: episode.season,
-                    watched_percent,
-                    watchable_UUID,
-                    languages: episode.languages
-                })
-            }
-        });
-
+            })
+        )
 
         return c.json(events);
     })
