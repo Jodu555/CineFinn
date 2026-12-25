@@ -21,7 +21,7 @@ type WatchHistoryWithDetails = WatchHistory & {
  * @param watchableEntities Watchable Entitys on which the average needs to be calculated
  * @returns The Average number over the watchableEntities if the array is empty it returns 300
  */
-function getAverageRuntime(watchableEntities: WatchableEntity[]) {
+export function getAverageRuntime(watchableEntities: WatchableEntity[]) {
     if (watchableEntities.length > 0) {
         const averageRuntime = watchableEntities.map(we => {
             return we.runtime === -1 ? 500 : we.runtime;

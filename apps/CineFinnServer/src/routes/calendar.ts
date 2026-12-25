@@ -1,8 +1,10 @@
 import { Hono } from "hono";
 import { getCalendars, getReleases } from "../sockets/scraper.socket.js";
 import { getFrontEndSeries } from "./index.js";
-import type { Calendar, CalendarEpisode, Langs } from "@cinefinn/types";
+import type { Calendar, CalendarEpisode, Episode, Langs, Movie, timestamped } from "@cinefinn/types";
 import crypto from 'node:crypto';
+import { episodesTable, moviesTable, watchableEntitysTable, watchHistoryTable } from "../database.js";
+import { getAverageRuntime } from "./watch.js";
 
 interface CalendarEvent {
     UUID: string;
@@ -23,6 +25,26 @@ type AugmentedCalendarEpisode = CalendarEpisode & {
 function getCalendarEventUUID(episode: CalendarEpisode, serieUUID: string) {
     const input = `${episode.slug}-${episode.season}/${episode.episode}_${JSON.stringify(episode.languages)}__${serieUUID}`;
     return crypto.createHash('md5').update(input).digest('base64');
+}
+
+async function getWatchableByAugmentedCalendarEpisode(episode: AugmentedCalendarEpisode): Promise<(Movie & timestamped) | (Episode & timestamped) | null> {
+    if (episode.season === 0) {
+        // Searching for Movie
+        const movie = await moviesTable.getOne({
+            serie_UUID: episode.seriesUUID,
+            movie_IDX: episode.episode,
+            unique: true,
+        })
+        return movie;
+    } else {
+        const dbEpisode = await episodesTable.getOne({
+            serie_UUID: episode.seriesUUID,
+            season_IDX: episode.season,
+            episode_IDX: episode.episode,
+            unique: true,
+        })
+        return dbEpisode;
+    }
 }
 
 const router = new Hono()
@@ -85,7 +107,7 @@ const router = new Hono()
         const minDate = today.subtract({ months: MONTH_RANGE });
         const maxDate = today.add({ months: MONTH_RANGE });
 
-        Object.entries(augmentedCalendar).forEach(([calendarDate, augmentedCalendarEpisodes]) => {
+        Object.entries(augmentedCalendar).forEach(async ([calendarDate, augmentedCalendarEpisodes]) => {
             for (const episode of augmentedCalendarEpisodes) {
 
                 const episodeDateTime = Temporal.PlainDateTime.from(`${calendarDate}T${episode.time}`);
@@ -106,14 +128,35 @@ const router = new Hono()
                 const localTimeZone = Temporal.Now.timeZoneId();
                 const localTimestamp = episodeDateTime.toZonedDateTime(localTimeZone).epochMilliseconds;
 
+                const watchable = await getWatchableByAugmentedCalendarEpisode(episode);
+                let watched_percent = 0;
+                let watchable_UUID = undefined;
+                if (watchable !== null) {
+                    watchable_UUID = watchable.UUID;
+                    const watchHistory = await watchHistoryTable.getOne({
+                        series_UUID: episode.seriesUUID,
+                        watchable_UUID: watchable_UUID,
+                        unique: true,
+                    })
+
+                    const watchableEntitys = await watchableEntitysTable.get({
+                        serie_UUID: episode.seriesUUID,
+                        watchable_UUID: watchable_UUID,
+                        unique: true,
+                    })
+
+                    getAverageRuntime(watchableEntitys);
+
+                }
+
                 events.push({
                     UUID: episode.UUID,
                     serie_UUID: episode.seriesUUID,
                     release_date: localTimestamp,
                     episode_IDX: episode.episode,
                     season_IDX: episode.season,
-                    watched_percent: 0,
-                    watchable_UUID: undefined,
+                    watched_percent,
+                    watchable_UUID,
                     languages: episode.languages
                 })
             }
