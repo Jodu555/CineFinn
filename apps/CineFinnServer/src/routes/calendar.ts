@@ -1,7 +1,8 @@
 import { Hono } from "hono";
-import { getCalendars, getReleases } from "../sockets/scraper.socket.js";
+import { getCalendars } from "../sockets/scraper.socket.js";
+import { authMiddleware } from "../middleware/auth.js";
 import { getFrontEndSeries } from "./index.js";
-import type { Calendar, CalendarEpisode, CalendarEvent, Episode, Langs, Movie, timestamped } from "@cinefinn/types";
+import type { Calendar, CalendarEpisode, CalendarEvent, Episode, Movie, timestamped } from "@cinefinn/types";
 import crypto from 'node:crypto';
 import { episodesTable, moviesTable, watchableEntitysTable, watchHistoryTable } from "../database.js";
 import { getAverageRuntime } from "./watch.js";
@@ -37,10 +38,11 @@ async function getWatchableByAugmentedCalendarEpisode(episode: AugmentedCalendar
 }
 
 const router = new Hono()
-    .get('/', async (c) => {
-        const releasesMap = await getReleases();
-        if (releasesMap == undefined) {
-            return c.json({ message: 'Scraper Socket not connected Calendar not available' }, 400);
+    .get('/', authMiddleware, async (c) => {
+        const user = c.get('credentials').user;
+        const calendars = await getCalendars();
+        if (calendars === undefined) {
+            return c.json({ message: 'Scraper Socket not connected Calendar not available', code: 'SCRAPER_NOT_CONNECTED' }, 400);
         }
         const augmentedCalendar: Calendar<AugmentedCalendarEpisode> = {};
 
@@ -50,11 +52,6 @@ const router = new Hono()
         const slugMap = new Map<string, string>();
 
         const series = await getFrontEndSeries();
-
-        const calendars = await getCalendars();
-        if (calendars === undefined) {
-            return c.json({ message: 'Scraper Socket not connected Calendar not available', code: 'SCRAPER_NOT_CONNECTED' }, 400);
-        }
 
         [...Object.entries(calendars.aniworld), ...Object.entries(calendars.sto)].forEach(([calendarDate, calendarEpisodes]) => {
             for (const episode of calendarEpisodes) {
@@ -121,12 +118,13 @@ const router = new Hono()
                     if (watchable !== null && watchable !== undefined) {
                         watchable_UUID = watchable.UUID;
                         const watchHistory = await watchHistoryTable.getOne({
+                            account_UUID: user.UUID,
                             series_UUID: episode.seriesUUID,
                             watchable_UUID: watchable_UUID,
                             unique: true,
                         })
 
-                        if (watchHistory !== null) {
+                        if (watchHistory) {
                             const watchableEntitys = await watchableEntitysTable.get({
                                 serie_UUID: episode.seriesUUID,
                                 watchable_UUID: watchable_UUID,
@@ -134,9 +132,9 @@ const router = new Hono()
                             })
                             const avgRuntime = getAverageRuntime(watchableEntitys);
 
-                            const percent = (watchHistory?.watchTime / avgRuntime) * 100;
-
-                            watched_percent = Math.min(percent, 100);
+                            if (avgRuntime > 0) {
+                                watched_percent = Math.min(100, Math.max(0, (watchHistory.watchTime / avgRuntime) * 100));
+                            }
                         }
                     }
 
