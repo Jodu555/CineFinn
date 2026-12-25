@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { getCalendars } from "../sockets/scraper.socket.js";
-import { authMiddleware } from "../middleware/auth.js";
+import { authMiddleware, potentialAuthMiddleware } from "../middleware/auth.js";
 import { getFrontEndSeries } from "./index.js";
 import type { Calendar, CalendarEpisode, CalendarEvent, Episode, Movie, timestamped } from "@cinefinn/types";
 import crypto from 'node:crypto';
@@ -38,8 +38,8 @@ async function getWatchableByAugmentedCalendarEpisode(episode: AugmentedCalendar
 }
 
 const router = new Hono()
-    .get('/', authMiddleware, async (c) => {
-        const user = c.get('credentials').user;
+    .get('/', potentialAuthMiddleware, async (c) => {
+        const user = c.get('credentials')?.user;
         const calendars = await getCalendars();
         if (calendars === undefined) {
             return c.json({ message: 'Scraper Socket not connected Calendar not available', code: 'SCRAPER_NOT_CONNECTED' }, 400);
@@ -112,28 +112,30 @@ const router = new Hono()
                     const localTimeZone = Temporal.Now.timeZoneId();
                     const localTimestamp = episodeDateTime.toZonedDateTime(localTimeZone).epochMilliseconds;
 
-                    const watchable = await getWatchableByAugmentedCalendarEpisode(episode);
                     let watched_percent = 0;
                     let watchable_UUID = undefined;
-                    if (watchable !== null && watchable !== undefined) {
-                        watchable_UUID = watchable.UUID;
-                        const watchHistory = await watchHistoryTable.getOne({
-                            account_UUID: user.UUID,
-                            series_UUID: episode.seriesUUID,
-                            watchable_UUID: watchable_UUID,
-                            unique: true,
-                        })
-
-                        if (watchHistory) {
-                            const watchableEntitys = await watchableEntitysTable.get({
-                                serie_UUID: episode.seriesUUID,
+                    if (user != undefined) {
+                        const watchable = await getWatchableByAugmentedCalendarEpisode(episode);
+                        if (watchable !== null && watchable !== undefined) {
+                            watchable_UUID = watchable.UUID;
+                            const watchHistory = await watchHistoryTable.getOne({
+                                account_UUID: user.UUID,
+                                series_UUID: episode.seriesUUID,
                                 watchable_UUID: watchable_UUID,
                                 unique: true,
                             })
-                            const avgRuntime = getAverageRuntime(watchableEntitys);
 
-                            if (avgRuntime > 0) {
-                                watched_percent = Math.min(100, Math.max(0, (watchHistory.watchTime / avgRuntime) * 100));
+                            if (watchHistory) {
+                                const watchableEntitys = await watchableEntitysTable.get({
+                                    serie_UUID: episode.seriesUUID,
+                                    watchable_UUID: watchable_UUID,
+                                    unique: true,
+                                })
+                                const avgRuntime = getAverageRuntime(watchableEntitys);
+
+                                if (avgRuntime > 0) {
+                                    watched_percent = Math.min(100, Math.max(0, (watchHistory.watchTime / avgRuntime) * 100));
+                                }
                             }
                         }
                     }

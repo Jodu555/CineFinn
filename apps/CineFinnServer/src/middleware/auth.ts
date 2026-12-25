@@ -162,6 +162,15 @@ export interface AuthedVars {
         };
     };
 }
+export interface PotentialAuthedVars {
+    Variables: {
+        credentials?: {
+            token?: string;
+            user?: Account;
+            socketID?: string;
+        };
+    };
+}
 
 export const authFullMiddleware = (cb: (user: Account) => boolean) => createMiddleware<AuthedVars>(async (c, next) => {
     await withSpan('authFullMiddleware', async (span) => {
@@ -204,7 +213,44 @@ export const authFullMiddleware = (cb: (user: Account) => boolean) => createMidd
     await next();
 });
 
+export const potentialAuthFullMiddleware = (cb: (user: Account) => boolean) => createMiddleware<PotentialAuthedVars>(async (c, next) => {
+    await withSpan('potentialAuthFullMiddleware', async (span) => {
+        const token = c.req.header('auth-token') || c.req.query('auth-token');
+        if (token == undefined) {
+            return;
+        }
+
+        const user = await getUser(token);
+
+        if (user == undefined) {
+            return;
+        }
+        span.setAttribute('user', JSON.stringify(user))
+
+        touchActivityDetails(user);
+        // await accountsTable.update({ UUID: user.UUID }, {
+        //     activityDetails: {
+        //         lastHandshake: new Date().toLocaleString('de'),
+        //         lastLogin: user.activityDetails.lastLogin || new Date().toLocaleString('de'),
+        //     }
+        // });
+
+        if (!cb(user)) {
+            return;
+        }
+
+        c.set('credentials', {
+            token,
+            user,
+            socketID: c.req.header('socketID'),
+        });
+    })
+    await next();
+});
+
 export const authMiddleware = authFullMiddleware((user) => true);
+
+export const potentialAuthMiddleware = potentialAuthFullMiddleware((user) => true);
 
 
 export const authRouter = new Hono()
