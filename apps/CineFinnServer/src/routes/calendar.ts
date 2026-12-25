@@ -135,7 +135,6 @@ const router = new Hono()
                     let watched_percent = 0;
                     let watchable_UUID = undefined;
                     if (watchable !== null && watchable !== undefined) {
-                        console.log(watchable);
                         watchable_UUID = watchable.UUID;
                         const watchHistory = await watchHistoryTable.getOne({
                             series_UUID: episode.seriesUUID,
