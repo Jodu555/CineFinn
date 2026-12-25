@@ -2,17 +2,17 @@ import { Hono } from "hono";
 import { getCalendars, getReleases } from "../sockets/scraper.socket.js";
 import { getFrontEndSeries } from "./index.js";
 import type { Calendar, CalendarEpisode, Langs } from "@cinefinn/types";
-import { string } from "zod";
 import crypto from 'node:crypto';
 
 interface CalendarEvent {
     UUID: string;
     serie_UUID: string;
     release_date: number; // Unix timestamp in milliseconds
+    season_IDX: number; // 0 If episode IDX is movie otherwise the season index
     episode_IDX: number;
     watched_percent: number; // Zero for upcoming or unwatched episodes
     watchable_UUID?: string; // Available once the episode is released
-    languages: [Langs];
+    languages: Langs[];
 }
 
 type AugmentedCalendarEpisode = CalendarEpisode & {
@@ -77,8 +77,50 @@ const router = new Hono()
             }
         });
 
+        const events: CalendarEvent[] = []
 
-        return c.json(augmentedCalendar);
+        //Timestamp Range
+        const MONTH_RANGE = 3;
+        const today = Temporal.Now.plainDateISO();
+        const minDate = today.subtract({ months: MONTH_RANGE });
+        const maxDate = today.add({ months: MONTH_RANGE });
+
+        Object.entries(augmentedCalendar).forEach(([calendarDate, augmentedCalendarEpisodes]) => {
+            for (const episode of augmentedCalendarEpisodes) {
+
+                const episodeDateTime = Temporal.PlainDateTime.from(`${calendarDate}T${episode.time}`);
+
+                console.log(calendarDate, episode.time)
+                console.log(episodeDateTime.toLocaleString());
+
+                const isAfterMin = Temporal.PlainDate.compare(episodeDateTime, minDate) >= 0;
+                const isBeforeMax = Temporal.PlainDate.compare(episodeDateTime, maxDate) <= 0;
+
+                if (!isAfterMin || !isBeforeMax) {
+                    console.log(`Skipping Calendar Day: Out of "${MONTH_RANGE}" months Bounds`)
+                    console.log(calendarDate, episode.time)
+                    console.log(episodeDateTime.toLocaleString());
+                    return;
+                }
+
+                const localTimeZone = Temporal.Now.timeZoneId();
+                const localTimestamp = episodeDateTime.toZonedDateTime(localTimeZone).epochMilliseconds;
+
+                events.push({
+                    UUID: episode.UUID,
+                    serie_UUID: episode.seriesUUID,
+                    release_date: localTimestamp,
+                    episode_IDX: episode.episode,
+                    season_IDX: episode.season,
+                    watched_percent: 0,
+                    watchable_UUID: undefined,
+                    languages: episode.languages
+                })
+            }
+        });
+
+
+        return c.json(events);
     })
 
 export { router as calendarRouter };
