@@ -17,10 +17,11 @@ interface CalendarEvent {
 
 type AugmentedCalendarEpisode = CalendarEpisode & {
     seriesUUID: string;
+    UUID: string;
 };
 
-function getCalendarEventUUID(episode: AugmentedCalendarEpisode) {
-    const input = `${episode.slug}-${episode.season}/${episode.episode}_${JSON.stringify(episode.languages)}__${episode.seriesUUID}`;
+function getCalendarEventUUID(episode: CalendarEpisode, serieUUID: string) {
+    const input = `${episode.slug}-${episode.season}/${episode.episode}_${JSON.stringify(episode.languages)}__${serieUUID}`;
     return crypto.createHash('md5').update(input).digest('base64');
 }
 
@@ -54,10 +55,11 @@ const router = new Hono()
                     augmentedCalendar[calendarDate].push({
                         ...episode,
                         seriesUUID: existingSeriesUUID,
+                        UUID: getCalendarEventUUID(episode, existingSeriesUUID),
                     })
                 } else {
                     const foundSeries = series.find(s => {
-                        s.refs.aniworld.includes(episode.slug) || s.refs.sto.includes(episode.slug)
+                        return s.refs.aniworld?.includes(episode.slug) || s.refs.sto?.includes(episode.slug)
                     });
 
                     if (foundSeries != undefined) {
@@ -65,6 +67,7 @@ const router = new Hono()
                         augmentedCalendar[calendarDate].push({
                             ...episode,
                             seriesUUID: foundSeries.UUID,
+                            UUID: getCalendarEventUUID(episode, foundSeries.UUID),
                         })
                     } else {
                         //Serie not found probably not yet
