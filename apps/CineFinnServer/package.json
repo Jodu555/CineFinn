@@ -22,6 +22,7 @@
 		"@hono/prometheus": "catalog:",
 		"@jodu555/commandmanager": "catalog:",
 		"@jodu555/mysqlapi": "catalog:",
+		"@js-temporal/polyfill": "catalog:",
 		"@opentelemetry/api": "catalog:",
 		"@opentelemetry/exporter-trace-otlp-http": "catalog:",
 		"@opentelemetry/exporter-zipkin": "catalog:",

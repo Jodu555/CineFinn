@@ -5,6 +5,7 @@ import type { Calendar, CalendarEpisode, Episode, Langs, Movie, timestamped } fr
 import crypto from 'node:crypto';
 import { episodesTable, moviesTable, watchableEntitysTable, watchHistoryTable } from "../database.js";
 import { getAverageRuntime } from "./watch.js";
+import { Temporal } from '@js-temporal/polyfill';
 
 interface CalendarEvent {
     UUID: string;
