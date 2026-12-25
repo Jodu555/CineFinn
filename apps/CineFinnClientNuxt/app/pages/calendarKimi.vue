@@ -39,6 +39,7 @@
 				</button>
 				<button type="button" class="control today-button" @click="goToToday">Today</button>
 				<button
+					v-if="authStore.loggedIn || availableLanguages.length"
 					type="button"
 					class="control ms-lg-auto d-xl-none"
 					:class="{ active: hasFilters }"
@@ -59,7 +60,7 @@
 						{{ lang }}
 					</label>
 				</div>
-				<div v-if="availableLanguages.length" class="vr mx-2 align-self-center d-none d-xl-block"></div>
+				<div v-if="authStore.loggedIn && availableLanguages.length" class="vr mx-2 align-self-center d-none d-xl-block"></div>
 				<details v-if="availablePlaylists.length" ref="playlists" class="position-relative" @keydown.esc="closePlaylists" @focusout="onPlaylistFocusOut">
 					<summary class="control" :class="{ active: !allPlaylistsSelected }">
 						<font-awesome-icon :icon="['fas', 'bookmark']" />
@@ -82,13 +83,13 @@
 						</label>
 					</div>
 				</details>
-				<button type="button" class="control" :aria-pressed="filterWatched" @click="filterWatched = !filterWatched">
+				<button v-if="authStore.loggedIn" type="button" class="control" :aria-pressed="filterWatched" @click="filterWatched = !filterWatched">
 					<font-awesome-icon :icon="['fas', 'eye']" /> Watched only
 				</button>
 			</div>
 		</div>
 
-		<div v-if="playlistStore.error" class="alert alert-warning" role="alert">
+		<div v-if="authStore.loggedIn && playlistStore.error" class="alert alert-warning" role="alert">
 			Couldn’t load your playlists.
 			<button class="btn btn-link alert-link p-0" type="button" @click="playlistStore.loadPlaylists(true)">Retry playlists</button>
 		</div>
@@ -180,31 +181,31 @@
 </template>
 
 <script lang="ts" setup>
-import type { CalendarEvent, FrontendPlaylist } from '@cinefinn/types';
+import type { CalendarEvent, DetailedSeriesOverview, FrontendPlaylist } from '@cinefinn/types';
 import { onClickOutside, useMounted } from '@vueuse/core';
 
-definePageMeta({ middleware: 'auth' });
+definePageMeta({ middleware: 'may-auth' });
 useSeoMeta({ title: 'Cinema | Release Calendar' });
 
 const authStore = useAuthStore();
 const indexStore = useIndexStore();
 const playlistStore = usePlaylistStore();
+const apiURL = useAPIURL();
 const { decideSeriesImage } = useSeriesImage();
 const weekDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-// The auth middleware has already populated the series index.
 const [{ data: calendarEvents, status, refresh }] = await Promise.all([
-	useFetch<CalendarEvent[]>(`${useAPIURL()}/calendar`, {
-		key: `calendar-${authStore.user.UUID}`,
-		headers: { 'auth-token': authStore.authToken },
+	useFetch<CalendarEvent[]>(`${apiURL}/calendar`, {
+		key: `calendar-${authStore.user?.UUID ?? 'guest'}`,
+		headers: authStore.loggedIn ? { 'auth-token': authStore.authToken } : undefined,
 		server: true,
 		default: () => [],
 	}),
-	callOnce('calendar-playlists', () => playlistStore.loadPlaylists(), { mode: 'navigation' }),
+	authStore.loggedIn ? callOnce('calendar-playlists', () => playlistStore.loadPlaylists(), { mode: 'navigation' }) : undefined,
 ]);
 
 const availableLanguages = computed(() => [...new Set(calendarEvents.value.flatMap((event) => event.languages))].sort());
-const availablePlaylists = computed(() => (playlistStore.error ? [] : playlistStore.playlists));
+const availablePlaylists = computed(() => (authStore.loggedIn && !playlistStore.error ? playlistStore.playlists : []));
 const playlistsBySeries = computed(() => {
 	const memberships = new Map<string, FrontendPlaylist[]>();
 	for (const playlist of availablePlaylists.value) {
@@ -289,7 +290,7 @@ function goToToday() {
 }
 onMounted(goToToday);
 
-const monthEvents = computed(() => {
+const monthReleases = computed(() => {
 	const year = currentDate.value.getFullYear();
 	const month = currentDate.value.getMonth();
 	const startOfMonth = (index: number) => (mounted.value ? new Date(year, index, 1).getTime() : Date.UTC(year, index, 1));
@@ -297,29 +298,56 @@ const monthEvents = computed(() => {
 	const end = startOfMonth(month + 1);
 	return calendarEvents.value
 		.filter((event) => event.release_date >= start && event.release_date < end)
-		.sort((a, b) => a.release_date - b.release_date)
-		.map((event) => {
-			const series = indexStore.seriesById.get(event.serie_UUID);
-			const memberships = playlistsBySeries.value.get(event.serie_UUID) ?? [];
-			const date = new Date(event.release_date);
-			const movie = event.season_IDX === 0;
-			return {
-				...event,
-				day: mounted.value ? date.getDate() : date.getUTCDate(),
-				title: series?.title ?? 'Unknown series',
-				image: series?.infos.image || series?.infos.imageURL ? decideSeriesImage(series) : undefined,
-				label: movie ? `Movie ${event.episode_IDX}` : `Season ${event.season_IDX}, Episode ${event.episode_IDX}`,
-				languages: [...new Set(event.languages)],
-				memberships,
-				playlistNames: memberships.map((playlist) => playlist.name).join(', '),
-				watched: event.watched_percent > 90,
-				watchLink: event.watchable_UUID && {
-					path: `/watch/${event.serie_UUID}`,
-					query: movie ? { movie: event.watchable_UUID } : { episode: event.watchable_UUID },
-				},
-			};
-		});
+		.sort((a, b) => a.release_date - b.release_date);
 });
+
+// Guests don't get the full index. Cache only the public card fields for the months they visit.
+const guestSeries = useState<Record<string, { title: string; image?: string }>>('calendar-guest-series', () => ({}));
+if (!authStore.loggedIn) {
+	const loadSeriesCard = async (id: string) => {
+		const series = indexStore.seriesById.get(id) ?? (await $fetch<DetailedSeriesOverview>(`${apiURL}/index/${id}/watch`, { retry: 0 }).catch(() => null));
+		if (!series) return;
+		guestSeries.value[id] = {
+			title: series.title,
+			image: series.infos.image ? `${apiURL}/images/${id}/cover.jpg` : series.infos.imageURL,
+		};
+	};
+
+	const loadGuestSeries = async () => {
+		const ids = [...new Set(monthReleases.value.map((event) => event.serie_UUID))].filter((id) => !guestSeries.value[id]);
+		const batchSize = 6;
+		for (let i = 0; i < ids.length; i += batchSize) {
+			await Promise.all(ids.slice(i, i + batchSize).map(loadSeriesCard));
+		}
+	};
+	await loadGuestSeries();
+	watch(monthReleases, loadGuestSeries);
+}
+
+const monthEvents = computed(() =>
+	monthReleases.value.map((event) => {
+		const series = indexStore.seriesById.get(event.serie_UUID);
+		const guest = guestSeries.value[event.serie_UUID];
+		const memberships = playlistsBySeries.value.get(event.serie_UUID) ?? [];
+		const date = new Date(event.release_date);
+		const movie = event.season_IDX === 0;
+		return {
+			...event,
+			day: mounted.value ? date.getDate() : date.getUTCDate(),
+			title: series?.title ?? guest?.title ?? 'Unknown series',
+			image: authStore.loggedIn && (series?.infos.image || series?.infos.imageURL) ? decideSeriesImage(series) : guest?.image,
+			label: movie ? `Movie ${event.episode_IDX}` : `Season ${event.season_IDX}, Episode ${event.episode_IDX}`,
+			languages: [...new Set(event.languages)],
+			memberships,
+			playlistNames: memberships.map((playlist) => playlist.name).join(', '),
+			watched: event.watched_percent > 90,
+			watchLink: event.watchable_UUID && {
+				path: `/watch/${event.serie_UUID}`,
+				query: movie ? { movie: event.watchable_UUID } : { episode: event.watchable_UUID },
+			},
+		};
+	}),
+);
 
 const filteredEvents = computed(() =>
 	monthEvents.value.filter((event) => {
