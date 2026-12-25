@@ -142,10 +142,7 @@ export async function getReleases(): Promise<{
  * Gets the Calendars from the Scraper Socket
  * @returns undefined if the sracper socket is not connected
  */
-export async function getCalendars(): Promise<{
-    aniworld: Calendar;
-    sto: Calendar;
-} | undefined> {
+export async function getCalendars() {
     const scraperSocket = await getScraperSocket();
     if (scraperSocket == null) {
         return undefined;
