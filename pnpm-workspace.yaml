@@ -24,6 +24,7 @@ catalog:
   dotenv: 18.0.10
   hono: 4.13.27
   ioredis: 5.11.1
+  '@js-temporal/polyfill': 0.5.1
   jsdom: 31.3.0
   mysql: 2.18.1
   nodemailer: 10.6.8
