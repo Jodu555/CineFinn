@@ -37,6 +37,7 @@ import { setupCommandManager } from './utils/commands.js';
 import packageJson from '../package.json' with { type: 'json' };
 import { httpInstrumentationMiddleware } from '@hono/otel';
 import { matchedRoutes } from 'hono/route';
+import { calendarRouter } from './routes/calendar.js';
 
 
 export const app = new Hono({
@@ -94,6 +95,7 @@ export const app = new Hono({
     .route('/recommendations', recommendationRouter)
     .route('/franchise', franchiseRouter)
     .route('/releases', releasesRouter)
+    .route('/calendar', calendarRouter)
     .route('/video', videoRouter);
 
 export type definedSocket = Socket<AnythingToServerEvents, ServerToAnythingEvents, InterServerEvents, SocketData<Account | (Account & timestamped)>>;

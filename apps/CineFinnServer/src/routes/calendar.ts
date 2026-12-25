@@ -1,8 +1,28 @@
 import { Hono } from "hono";
 import { getCalendars, getReleases } from "../sockets/scraper.socket.js";
 import { getFrontEndSeries } from "./index.js";
-import type { Calendar, CalendarEpisode } from "@cinefinn/types";
+import type { Calendar, CalendarEpisode, Langs } from "@cinefinn/types";
 import { string } from "zod";
+import crypto from 'node:crypto';
+
+interface CalendarEvent {
+    UUID: string;
+    serie_UUID: string;
+    release_date: number; // Unix timestamp in milliseconds
+    episode_IDX: number;
+    watched_percent: number; // Zero for upcoming or unwatched episodes
+    watchable_UUID?: string; // Available once the episode is released
+    languages: [Langs];
+}
+
+type AugmentedCalendarEpisode = CalendarEpisode & {
+    seriesUUID: string;
+};
+
+function getCalendarEventUUID(episode: AugmentedCalendarEpisode) {
+    const input = `${episode.slug}-${episode.season}/${episode.episode}_${JSON.stringify(episode.languages)}__${episode.seriesUUID}`;
+    return crypto.createHash('md5').update(input).digest('base64');
+}
 
 const router = new Hono()
     .get('/', async (c) => {
@@ -10,13 +30,7 @@ const router = new Hono()
         if (releasesMap == undefined) {
             return c.json({ message: 'Scraper Socket not connected Calendar not available' }, 400);
         }
-
-        type AugmentedCalendarEpisode = CalendarEpisode & {
-            seriesUUID: string;
-        };
-
-        const calendar: Calendar<AugmentedCalendarEpisode> = {};
-
+        const augmentedCalendar: Calendar<AugmentedCalendarEpisode> = {};
 
         /**
          * Maps the slugs to a seriesID
@@ -25,14 +39,43 @@ const router = new Hono()
 
         const series = await getFrontEndSeries();
 
-
         const calendars = await getCalendars();
         if (calendars === undefined) {
             return c.json({ message: 'Scraper Socket not connected Calendar not available', code: 'SCRAPER_NOT_CONNECTED' }, 400);
         }
 
+        [...Object.entries(calendars.aniworld), ...Object.entries(calendars.sto)].forEach(([calendarDate, calendarEpisodes]) => {
+            for (const episode of calendarEpisodes) {
+                if (!augmentedCalendar[calendarDate]) {
+                    augmentedCalendar[calendarDate] = [];
+                }
+                const existingSeriesUUID = slugMap.get(episode.slug);
+                if (existingSeriesUUID != undefined) {
+                    augmentedCalendar[calendarDate].push({
+                        ...episode,
+                        seriesUUID: existingSeriesUUID,
+                    })
+                } else {
+                    const foundSeries = series.find(s => {
+                        s.refs.aniworld.includes(episode.slug) || s.refs.sto.includes(episode.slug)
+                    });
 
-        return c.json(calendar);
+                    if (foundSeries != undefined) {
+                        slugMap.set(episode.slug, foundSeries.UUID)
+                        augmentedCalendar[calendarDate].push({
+                            ...episode,
+                            seriesUUID: foundSeries.UUID,
+                        })
+                    } else {
+                        //Serie not found probably not yet
+                    }
+                }
+
+            }
+        });
+
+
+        return c.json(augmentedCalendar);
     })
 
-export { router as releasesRouter };
+export { router as calendarRouter };
