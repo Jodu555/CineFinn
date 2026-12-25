@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono, type MiddlewareHandler } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { accountsTable, authTokensTable, database, emailsTable, } from '../database.js';
 import bcrypt from 'bcryptjs';
@@ -172,85 +172,140 @@ export interface PotentialAuthedVars {
     };
 }
 
-export const authFullMiddleware = (cb: (user: Account) => boolean) => createMiddleware<AuthedVars>(async (c, next) => {
-    await withSpan('authFullMiddleware', async (span) => {
-        const token = c.req.header('auth-token') || c.req.query('auth-token');
-        if (token == undefined) {
-            throw new HTTPException(401, {
-                message: 'Missing auth-token in headers'
+type AuthVars<T extends boolean> =
+    T extends true ? AuthedVars : PotentialAuthedVars;
+
+export function authFullMiddleware<T extends boolean>(
+    cb: (user: Account) => boolean,
+    failIfNotAuthenticated: T = true as T
+): MiddlewareHandler<AuthVars<T>> {
+    return createMiddleware<AuthVars<T>>(async (c, next) => {
+        await withSpan('authFullMiddleware', async (span) => {
+            span.setAttribute('failIfNotAuthenticated', failIfNotAuthenticated);
+
+            const token = c.req.header('auth-token') || c.req.query('auth-token');
+            span.setAttribute('token', token);
+
+            if (token == undefined) {
+                if (failIfNotAuthenticated) {
+                    throw new HTTPException(401, {
+                        message: 'Missing auth-token in headers'
+                    });
+                }
+                return;
+            }
+
+            const user = await getUser(token);
+
+            if (user == undefined) {
+                if (failIfNotAuthenticated) {
+                    throw new HTTPException(401, {
+                        message: 'Invalid auth-token'
+                    });
+                }
+                return;
+            }
+
+            span.setAttribute('user', JSON.stringify(user));
+
+            touchActivityDetails(user);
+
+            if (!cb(user)) {
+                throw new HTTPException(403, {
+                    message: 'Insufficent Permission'
+                });
+            }
+
+            c.set('credentials', {
+                token,
+                user,
+                socketID: c.req.header('socketID'),
             });
-        }
-
-        const user = await getUser(token);
-
-        if (user == undefined) {
-            throw new HTTPException(401, {
-                message: 'Invalid auth-token'
-            });
-        }
-        span.setAttribute('user', JSON.stringify(user))
-
-        touchActivityDetails(user);
-        // await accountsTable.update({ UUID: user.UUID }, {
-        //     activityDetails: {
-        //         lastHandshake: new Date().toLocaleString('de'),
-        //         lastLogin: user.activityDetails.lastLogin || new Date().toLocaleString('de'),
-        //     }
-        // });
-
-        if (!cb(user)) {
-            throw new HTTPException(403, {
-                message: 'Insufficent Permission'
-            });
-        }
-
-        c.set('credentials', {
-            token,
-            user,
-            socketID: c.req.header('socketID'),
         });
-    })
-    await next();
-});
 
-export const potentialAuthFullMiddleware = (cb: (user: Account) => boolean) => createMiddleware<PotentialAuthedVars>(async (c, next) => {
-    await withSpan('potentialAuthFullMiddleware', async (span) => {
-        const token = c.req.header('auth-token') || c.req.query('auth-token');
-        if (token == undefined) {
-            return;
-        }
+        await next();
+    });
+}
 
-        const user = await getUser(token);
+// export const authFullMiddleware = (cb: (user: Account) => boolean) => createMiddleware<AuthedVars>(async (c, next) => {
+//     await withSpan('authFullMiddleware', async (span) => {
+//         const token = c.req.header('auth-token') || c.req.query('auth-token');
+//         if (token == undefined) {
+//             throw new HTTPException(401, {
+//                 message: 'Missing auth-token in headers'
+//             });
+//         }
 
-        if (user == undefined) {
-            return;
-        }
-        span.setAttribute('user', JSON.stringify(user))
+//         const user = await getUser(token);
 
-        touchActivityDetails(user);
-        // await accountsTable.update({ UUID: user.UUID }, {
-        //     activityDetails: {
-        //         lastHandshake: new Date().toLocaleString('de'),
-        //         lastLogin: user.activityDetails.lastLogin || new Date().toLocaleString('de'),
-        //     }
-        // });
+//         if (user == undefined) {
+//             throw new HTTPException(401, {
+//                 message: 'Invalid auth-token'
+//             });
+//         }
+//         span.setAttribute('user', JSON.stringify(user))
 
-        if (!cb(user)) {
-            return;
-        }
+//         touchActivityDetails(user);
+//         // await accountsTable.update({ UUID: user.UUID }, {
+//         //     activityDetails: {
+//         //         lastHandshake: new Date().toLocaleString('de'),
+//         //         lastLogin: user.activityDetails.lastLogin || new Date().toLocaleString('de'),
+//         //     }
+//         // });
 
-        c.set('credentials', {
-            token,
-            user,
-            socketID: c.req.header('socketID'),
-        });
-    })
-    await next();
-});
+//         if (!cb(user)) {
+//             throw new HTTPException(403, {
+//                 message: 'Insufficent Permission'
+//             });
+//         }
 
-export const authMiddleware = authFullMiddleware((user) => true);
+//         c.set('credentials', {
+//             token,
+//             user,
+//             socketID: c.req.header('socketID'),
+//         });
+//     })
+//     await next();
+// });
 
-export const potentialAuthMiddleware = potentialAuthFullMiddleware((user) => true);
+// export const potentialAuthFullMiddleware = (cb: (user: Account) => boolean) => createMiddleware<PotentialAuthedVars>(async (c, next) => {
+//     await withSpan('potentialAuthFullMiddleware', async (span) => {
+//         const token = c.req.header('auth-token') || c.req.query('auth-token');
+//         if (token == undefined) {
+//             return;
+//         }
+
+//         const user = await getUser(token);
+
+//         if (user == undefined) {
+//             return;
+//         }
+//         span.setAttribute('user', JSON.stringify(user))
+
+//         touchActivityDetails(user);
+//         // await accountsTable.update({ UUID: user.UUID }, {
+//         //     activityDetails: {
+//         //         lastHandshake: new Date().toLocaleString('de'),
+//         //         lastLogin: user.activityDetails.lastLogin || new Date().toLocaleString('de'),
+//         //     }
+//         // });
+
+//         if (!cb(user)) {
+//             return;
+//         }
+
+//         c.set('credentials', {
+//             token,
+//             user,
+//             socketID: c.req.header('socketID'),
+//         });
+//     })
+//     await next();
+// });
+
+export const authMiddleware = authFullMiddleware((user) => true, true);
+
+export const mayAuthMiddleware = authFullMiddleware((user) => true, false);
 
 
 export const authRouter = new Hono()

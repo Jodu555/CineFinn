@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { getCalendars } from "../sockets/scraper.socket.js";
-import { authMiddleware, potentialAuthMiddleware } from "../middleware/auth.js";
+import { authMiddleware, mayAuthMiddleware } from "../middleware/auth.js";
 import { getFrontEndSeries } from "./index.js";
 import type { Calendar, CalendarEpisode, CalendarEvent, Episode, Movie, timestamped } from "@cinefinn/types";
 import crypto from 'node:crypto';
@@ -38,7 +38,7 @@ async function getWatchableByAugmentedCalendarEpisode(episode: AugmentedCalendar
 }
 
 const router = new Hono()
-    .get('/', potentialAuthMiddleware, async (c) => {
+    .get('/', mayAuthMiddleware, async (c) => {
         const user = c.get('credentials')?.user;
         const calendars = await getCalendars();
         if (calendars === undefined) {
