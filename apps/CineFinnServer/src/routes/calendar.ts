@@ -1,28 +1,11 @@
 import { Hono } from "hono";
 import { getCalendars, getReleases } from "../sockets/scraper.socket.js";
 import { getFrontEndSeries } from "./index.js";
-import type { Calendar, CalendarEpisode, Episode, Langs, Movie, timestamped } from "@cinefinn/types";
+import type { Calendar, CalendarEpisode, CalendarEvent, Episode, Langs, Movie, timestamped } from "@cinefinn/types";
 import crypto from 'node:crypto';
 import { episodesTable, moviesTable, watchableEntitysTable, watchHistoryTable } from "../database.js";
 import { getAverageRuntime } from "./watch.js";
 import { Temporal } from '@js-temporal/polyfill';
-
-interface CalendarEvent {
-    UUID: string;
-    serie_UUID: string;
-    /** Unix timestamp in milliseconds */
-    release_date: number;
-    /**
-     * 0 If episode IDX is movie otherwise the normal season index
-     */
-    season_IDX: number;
-    episode_IDX: number;
-    /** Zero for upcoming or unwatched episodes */
-    watched_percent: number;
-    /** Available only for released episodes */
-    watchable_UUID?: string;
-    languages: Langs[];
-}
 
 type AugmentedCalendarEpisode = CalendarEpisode & {
     seriesUUID: string;

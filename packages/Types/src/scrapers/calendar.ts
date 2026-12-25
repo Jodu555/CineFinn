@@ -26,3 +26,20 @@ export interface CalendarEpisode {
     movie: number;
     languages: Langs[];
 }
+
+export interface CalendarEvent {
+    UUID: string;
+    serie_UUID: string;
+    /** Unix timestamp in milliseconds */
+    release_date: number;
+    /**
+     * 0 If episode IDX is movie otherwise the normal season index
+     */
+    season_IDX: number;
+    episode_IDX: number;
+    /** Zero for upcoming or unwatched episodes */
+    watched_percent: number;
+    /** Available only for released episodes */
+    watchable_UUID?: string;
+    languages: Langs[];
+}
