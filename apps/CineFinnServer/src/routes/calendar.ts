@@ -9,11 +9,17 @@ import { getAverageRuntime } from "./watch.js";
 interface CalendarEvent {
     UUID: string;
     serie_UUID: string;
-    release_date: number; // Unix timestamp in milliseconds
-    season_IDX: number; // 0 If episode IDX is movie otherwise the season index
+    /** Unix timestamp in milliseconds */
+    release_date: number;
+    /**
+     * 0 If episode IDX is movie otherwise the normal season index
+     */
+    season_IDX: number;
     episode_IDX: number;
-    watched_percent: number; // Zero for upcoming or unwatched episodes
-    watchable_UUID?: string; // Available once the episode is released
+    /** Zero for upcoming or unwatched episodes */
+    watched_percent: number;
+    /** Available only for released episodes */
+    watchable_UUID?: string;
     languages: Langs[];
 }
 
@@ -29,7 +35,6 @@ function getCalendarEventUUID(episode: CalendarEpisode, serieUUID: string) {
 
 async function getWatchableByAugmentedCalendarEpisode(episode: AugmentedCalendarEpisode): Promise<(Movie & timestamped) | (Episode & timestamped) | null> {
     if (episode.season === 0) {
-        // Searching for Movie
         const movie = await moviesTable.getOne({
             serie_UUID: episode.seriesUUID,
             movie_IDX: episode.episode,
@@ -112,9 +117,6 @@ const router = new Hono()
                 for (const episode of augmentedCalendarEpisodes) {
 
                     const episodeDateTime = Temporal.PlainDateTime.from(`${calendarDate}T${episode.time}`);
-
-                    console.log(calendarDate, episode.time)
-                    console.log(episodeDateTime.toLocaleString());
 
                     const isAfterMin = Temporal.PlainDate.compare(episodeDateTime, minDate) >= 0;
                     const isBeforeMax = Temporal.PlainDate.compare(episodeDateTime, maxDate) <= 0;

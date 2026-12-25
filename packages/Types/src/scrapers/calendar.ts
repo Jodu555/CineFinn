@@ -17,7 +17,10 @@ export interface Calendar<T = CalendarEpisode> {
 export interface CalendarEpisode {
     slug: string;
     title: string;
-    time: CalendarTime
+    time: CalendarTime;
+    /**
+    * 0 If episode is movie otherwise the normal season index
+    */
     season: number;
     episode: number;
     movie: number;
