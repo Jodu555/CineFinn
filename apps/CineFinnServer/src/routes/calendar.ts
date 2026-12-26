@@ -53,6 +53,7 @@ const router = new Hono()
 
         const series = await getFrontEndSeries();
 
+        //Build The augmentedCalendar
         [...Object.entries(calendars.aniworld), ...Object.entries(calendars.sto)].forEach(([calendarDate, calendarEpisodes]) => {
             for (const episode of calendarEpisodes) {
                 if (!augmentedCalendar[calendarDate]) {
@@ -93,6 +94,7 @@ const router = new Hono()
         const minDate = today.subtract({ months: MONTH_RANGE });
         const maxDate = today.add({ months: MONTH_RANGE });
 
+        //Build the final calendar & filter out multiple languages
         await Promise.all(
             Object.entries(augmentedCalendar).map(async ([calendarDate, augmentedCalendarEpisodes]) => {
                 for (const episode of augmentedCalendarEpisodes) {
@@ -148,17 +150,14 @@ const router = new Hono()
                         season_IDX: episode.season,
                         watched_percent,
                         watchable_UUID,
-                        languages: episode.languages
+                        languages: episode.languages.sort((a, b) => languageSortIndex[a] - languageSortIndex[b]).slice(0, 1)
                     })
                 }
             })
         )
 
-        return c.json(events.map(event => {
-            event.languages = event.languages.sort((a, b) => languageSortIndex[a] - languageSortIndex[b])
-            event.languages = event.languages.slice(0, 1);
-            return event;
-        }));
+
+        return c.json(events);
     })
 
 export { router as calendarRouter };
