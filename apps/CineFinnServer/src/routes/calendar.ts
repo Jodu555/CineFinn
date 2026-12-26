@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { getCalendars } from "../sockets/scraper.socket.js";
 import { authMiddleware, mayAuthMiddleware } from "../middleware/auth.js";
 import { getFrontEndSeries, languageSortIndex } from "./index.js";
-import type { Calendar, CalendarEpisode, CalendarEvent, Episode, Movie, timestamped } from "@cinefinn/types";
+import type { Calendar, CalendarEpisode, CalendarEvent, Episode, FrontendSeries, Movie, timestamped } from "@cinefinn/types";
 import crypto from 'node:crypto';
 import { episodesTable, moviesTable, watchableEntitysTable, watchHistoryTable } from "../database.js";
 import { getAverageRuntime } from "./watch.js";
@@ -94,6 +94,8 @@ const router = new Hono()
         const minDate = today.subtract({ months: MONTH_RANGE });
         const maxDate = today.add({ months: MONTH_RANGE });
 
+        const touchedSerie = new Set<string>();
+
         //Build the final calendar & filter out multiple languages
         await Promise.all(
             Object.entries(augmentedCalendar).map(async ([calendarDate, augmentedCalendarEpisodes]) => {
@@ -142,6 +144,7 @@ const router = new Hono()
                         }
                     }
 
+                    touchedSerie.add(episode.seriesUUID);
                     events.push({
                         UUID: episode.UUID,
                         serie_UUID: episode.seriesUUID,
@@ -156,8 +159,21 @@ const router = new Hono()
             })
         )
 
+        let index: FrontendSeries[] = [];
 
-        return c.json(events);
+        if (user == undefined || user == null) {
+            index = touchedSerie.values().toArray().map((serieUUID) => {
+                let serie = series.find(x => x.UUID === serieUUID);
+                serie = JSON.parse(JSON.stringify(serie));
+                if (serie && serie.refs) {
+                    //Clean out the refs to not leak sensitive informations
+                    serie!.refs = {};
+                }
+                return serie;
+            }).filter(x => x != undefined || x != null);
+        }
+
+        return c.json({ events, index });
     })
 
 export { router as calendarRouter };

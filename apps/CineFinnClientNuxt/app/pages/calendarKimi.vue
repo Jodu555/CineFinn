@@ -198,7 +198,7 @@
 </template>
 
 <script lang="ts" setup>
-import type { CalendarEvent, DetailedSeriesOverview, FrontendPlaylist } from '@cinefinn/types';
+import type { CalendarEvent, FrontendPlaylist, FrontendSeries } from '@cinefinn/types';
 import { onClickOutside, useIntervalFn, useMounted } from '@vueuse/core';
 
 definePageMeta({ middleware: 'may-auth' });
@@ -211,17 +211,24 @@ const apiURL = useAPIURL();
 const { decideSeriesImage } = useSeriesImage();
 const weekDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-const [{ data: calendarEvents, status, refresh }] = await Promise.all([
-	useFetch<CalendarEvent[]>(`${apiURL}/calendar`, {
+type CalendarResponse = { events: CalendarEvent[]; index?: FrontendSeries[] };
+
+const [{ data: calendar, status, refresh }] = await Promise.all([
+	useFetch<CalendarResponse>(`${apiURL}/calendar`, {
 		key: `calendar-${authStore.user?.UUID ?? 'guest'}`,
 		headers: authStore.loggedIn ? { 'auth-token': authStore.authToken } : undefined,
 		server: true,
-		default: () => [],
+		default: () => ({ events: [], index: [] }),
 	}),
 	authStore.loggedIn ? callOnce('calendar-playlists', () => playlistStore.loadPlaylists(), { mode: 'navigation' }) : undefined,
 ]);
 
-const availableLanguages = computed(() => [...new Set(calendarEvents.value.flatMap((event) => event.languages))].sort());
+// Guests receive the calendar's series; signed-in users already have the full index.
+const seriesById = computed(() => {
+	const index = calendar.value.index;
+	return index?.length ? new Map(index.map((series) => [series.UUID, series])) : indexStore.seriesById;
+});
+const availableLanguages = computed(() => [...new Set(calendar.value.events.flatMap((event) => event.languages))].sort());
 const availablePlaylists = computed(() => (authStore.loggedIn && !playlistStore.error ? playlistStore.playlists : []));
 const playlistsBySeries = computed(() => {
 	const memberships = new Map<string, FrontendPlaylist[]>();
@@ -317,38 +324,19 @@ const monthReleases = computed(() => {
 	const startOfMonth = (index: number) => (mounted.value ? new Date(year, index, 1).getTime() : Date.UTC(year, index, 1));
 	const start = startOfMonth(month);
 	const end = startOfMonth(month + 1);
-	return calendarEvents.value
+	return calendar.value.events
 		.filter((event) => event.release_date >= start && event.release_date < end)
 		.sort((a, b) => a.release_date - b.release_date);
 });
 
-// Guests don't get the full index. Cache only the public card fields for the months they visit.
-const guestSeries = useState<Record<string, { title: string; image?: string }>>('calendar-guest-series', () => ({}));
-if (!authStore.loggedIn) {
-	const loadSeriesCard = async (id: string) => {
-		const series = indexStore.seriesById.get(id) ?? (await $fetch<DetailedSeriesOverview>(`${apiURL}/index/${id}/watch`, { retry: 0 }).catch(() => null));
-		if (!series) return;
-		guestSeries.value[id] = {
-			title: series.title,
-			image: series.infos.image ? `${apiURL}/images/${id}/cover.jpg` : series.infos.imageURL,
-		};
-	};
-
-	const loadGuestSeries = async () => {
-		const ids = [...new Set(monthReleases.value.map((event) => event.serie_UUID))].filter((id) => !guestSeries.value[id]);
-		const batchSize = 6;
-		for (let i = 0; i < ids.length; i += batchSize) {
-			await Promise.all(ids.slice(i, i + batchSize).map(loadSeriesCard));
-		}
-	};
-	await loadGuestSeries();
-	watch(monthReleases, loadGuestSeries);
+function seriesCover(series?: FrontendSeries) {
+	if (!series?.infos.image) return series?.infos.imageURL;
+	return authStore.loggedIn ? decideSeriesImage(series) : `${apiURL}/images/${series.UUID}/cover.jpg`;
 }
 
 const monthEvents = computed(() =>
 	monthReleases.value.map((event) => {
-		const series = indexStore.seriesById.get(event.serie_UUID);
-		const guest = guestSeries.value[event.serie_UUID];
+		const series = seriesById.value.get(event.serie_UUID);
 		const memberships = playlistsBySeries.value.get(event.serie_UUID) ?? [];
 		const date = new Date(event.release_date);
 		const movie = event.season_IDX === 0;
@@ -358,8 +346,8 @@ const monthEvents = computed(() =>
 		return {
 			...event,
 			day: mounted.value ? date.getDate() : date.getUTCDate(),
-			title: series?.title ?? guest?.title ?? 'Unknown series',
-			image: authStore.loggedIn && (series?.infos.image || series?.infos.imageURL) ? decideSeriesImage(series) : guest?.image,
+			title: series?.title ?? 'Unknown series',
+			image: seriesCover(series),
 			label: movie ? `Movie ${event.episode_IDX}` : `Season ${event.season_IDX}, Episode ${event.episode_IDX}`,
 			languages: [...new Set(event.languages)],
 			memberships,
