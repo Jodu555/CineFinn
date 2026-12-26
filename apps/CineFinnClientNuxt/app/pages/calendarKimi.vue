@@ -126,14 +126,27 @@
 						<span class="day-name">{{ day.label }}</span>
 					</h3>
 					<span v-if="day.isToday" class="today-label">Today</span>
-					<button v-if="day.events.length > 1" type="button" class="more" aria-haspopup="dialog" @click="openDay(day)">
-						+{{ day.events.length - 1 }} more
+					<button v-if="day.events.length > dayPreviewLimit" type="button" class="more" aria-haspopup="dialog" @click="openDay(day)">
+						+{{ day.events.length - dayPreviewLimit }} more
 					</button>
 				</div>
 
-				<button v-for="event in day.events" :key="event.UUID" type="button" class="release" aria-haspopup="dialog" @click="openDay(day)">
+				<button
+					v-for="(event, index) in day.events"
+					:key="event.UUID"
+					type="button"
+					class="release"
+					:class="{ 'd-lg-none': !listView && index >= dayPreviewLimit }"
+					aria-haspopup="dialog"
+					@click="openDay(day)"
+				>
 					<img v-if="!isCompact && event.image" class="cover" :src="event.image" loading="lazy" alt="" @error="hideBrokenCover" />
-					<span class="episode">{{ event.season_IDX === 0 ? `Movie ${event.episode_IDX}` : `S${event.season_IDX} E${event.episode_IDX}` }}</span>
+					<span class="episode" :title="event.releaseLabel">
+						<span class="release-status" :class="{ released: event.released }" role="img" :aria-label="event.releaseLabel">
+							<font-awesome-icon :icon="['fas', event.released ? 'play' : 'clock']" />
+						</span>
+						{{ event.season_IDX === 0 ? `Movie ${event.episode_IDX}` : `S${event.season_IDX} E${event.episode_IDX}` }}
+					</span>
 					<span v-if="event.watched" class="watched" title="Watched">
 						<font-awesome-icon :icon="['fas', 'check']" />
 						<span class="visually-hidden">Watched</span>
@@ -149,7 +162,7 @@
 			</section>
 		</div>
 
-		<dialog ref="dayDialog" aria-labelledby="day-title" @click.self="dayDialog?.close()" @close="activeDay = null">
+		<dialog ref="dayDialog" aria-labelledby="day-title" @click.self="dayDialog?.close()" @close="activeDate = null">
 			<div v-if="activeDay" class="p-3 p-sm-4">
 				<header class="d-flex justify-content-between align-items-center gap-3 mb-3">
 					<h2 id="day-title" class="mb-0">{{ activeDay.label }}</h2>
@@ -168,6 +181,10 @@
 							<span v-else-if="event.watched_percent > 0" class="text-secondary-emphasis ms-2">{{ Math.round(event.watched_percent) }}% watched</span>
 						</div>
 						<div class="languages">
+							<span class="release-status" :class="{ released: event.released }">
+								<font-awesome-icon :icon="['fas', event.released ? 'play' : 'clock']" />
+								{{ event.releaseLabel }}
+							</span>
 							<span v-for="lang in event.languages" :key="lang" class="language" :data-lang="lang">{{ lang }}</span>
 						</div>
 						<div v-if="event.playlistNames" class="small text-secondary-emphasis mt-2">
@@ -182,7 +199,7 @@
 
 <script lang="ts" setup>
 import type { CalendarEvent, DetailedSeriesOverview, FrontendPlaylist } from '@cinefinn/types';
-import { onClickOutside, useMounted } from '@vueuse/core';
+import { onClickOutside, useIntervalFn, useMounted } from '@vueuse/core';
 
 definePageMeta({ middleware: 'may-auth' });
 useSeoMeta({ title: 'Cinema | Release Calendar' });
@@ -220,14 +237,15 @@ const playlistsBySeries = computed(() => {
 
 // Group releases by UTC day during hydration, then use the viewer's local time.
 const mounted = useMounted();
-const initialDay = useState('calendar-initial-day', () => {
-	const now = new Date();
-	return [now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()] as const;
+const now = useState('calendar-now', () => Date.now());
+const today = computed(() => {
+	const date = new Date(now.value);
+	return mounted.value ? date : new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
 });
-const today = ref(new Date(...initialDay.value));
 const currentDate = ref(today.value);
 const currentMonthLabel = computed(() => currentDate.value.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }));
 const isCompact = ref(false);
+const dayPreviewLimit = computed(() => (isCompact.value ? 3 : 2));
 const listView = ref(false);
 const filtersOpen = ref(false);
 const selectedLanguages = ref([...availableLanguages.value]);
@@ -285,10 +303,13 @@ function changeMonth(offset: number) {
 }
 
 function goToToday() {
-	today.value = new Date();
+	now.value = Date.now();
 	currentDate.value = today.value;
 }
 onMounted(goToToday);
+useIntervalFn(() => {
+	now.value = Date.now();
+}, 60_000);
 
 const monthReleases = computed(() => {
 	const year = currentDate.value.getFullYear();
@@ -331,6 +352,9 @@ const monthEvents = computed(() =>
 		const memberships = playlistsBySeries.value.get(event.serie_UUID) ?? [];
 		const date = new Date(event.release_date);
 		const movie = event.season_IDX === 0;
+		// The API omits watchable IDs for guests, so use the scheduled time for them.
+		const scheduledTimePassed = event.release_date <= now.value;
+		const released = Boolean(event.watchable_UUID) || (!authStore.loggedIn && scheduledTimePassed);
 		return {
 			...event,
 			day: mounted.value ? date.getDate() : date.getUTCDate(),
@@ -340,6 +364,8 @@ const monthEvents = computed(() =>
 			languages: [...new Set(event.languages)],
 			memberships,
 			playlistNames: memberships.map((playlist) => playlist.name).join(', '),
+			released,
+			releaseLabel: released ? 'Released' : scheduledTimePassed ? 'Awaiting release' : 'Upcoming',
 			watched: event.watched_percent > 90,
 			watchLink: event.watchable_UUID && {
 				path: `/watch/${event.serie_UUID}`,
@@ -382,10 +408,11 @@ const days = computed(() => {
 
 type CalendarDay = (typeof days.value)[number];
 const dayDialog = useTemplateRef('dayDialog');
-const activeDay = ref<CalendarDay | null>(null);
+const activeDate = ref<number | null>(null);
+const activeDay = computed(() => days.value.find((day) => day.date.getTime() === activeDate.value));
 
 async function openDay(day: CalendarDay) {
-	activeDay.value = day;
+	activeDate.value = day.date.getTime();
 	await nextTick();
 	dayDialog.value?.showModal();
 }
@@ -716,9 +743,25 @@ summary {
 .episode {
 	grid-area: episode;
 	align-self: start;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3rem;
 	font-size: 0.8rem;
 	font-weight: 600;
 	white-space: nowrap;
+}
+.release-status {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3rem;
+	color: #ffbf5d;
+	&.released {
+		color: #34d399;
+	}
+}
+dialog .release-status {
+	font-size: 0.78rem;
+	font-weight: 600;
 }
 .watched {
 	grid-area: watched;
@@ -740,7 +783,7 @@ summary {
 @media (min-width: 768px) {
 	.schedule:not(.month-view) {
 		.release {
-			grid-template-columns: auto minmax(0, 1fr) 5rem 10rem minmax(7rem, 19%) 1.5rem;
+			grid-template-columns: auto minmax(0, 1fr) 6rem 10rem minmax(7rem, 19%) 1.5rem;
 			grid-template-areas: 'cover title episode languages playlist watched';
 			padding-right: 1rem;
 		}
@@ -760,13 +803,11 @@ summary {
 	}
 }
 
-/* Keep weekly rows even. Multi-release dates open the full schedule for the day. */
+/* Size each week independently so busy days don't stretch the whole month. */
 @media (min-width: 992px) {
 	.month-view {
 		display: grid;
 		grid-template-columns: repeat(7, minmax(0, 1fr));
-		grid-template-rows: auto;
-		grid-auto-rows: 1fr;
 		background: var(--surface);
 		border: 1px solid var(--line);
 		border-radius: 0.9rem;
@@ -785,8 +826,11 @@ summary {
 		}
 
 		.day {
-			display: flex;
-			flex-direction: column;
+			display: grid;
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: auto;
+			grid-auto-rows: 1fr;
+			row-gap: 0.4rem;
 			min-height: 10rem;
 			padding: 0.5rem;
 			border-top: 1px solid var(--line);
@@ -809,7 +853,7 @@ summary {
 
 		.day-header {
 			height: 1.6rem;
-			margin: 0 0 0.4rem;
+			margin: 0;
 		}
 		.day-name,
 		.day-header::after {
@@ -842,17 +886,17 @@ summary {
 
 		.release {
 			display: flex;
-			flex: 1 0 auto;
 			flex-direction: column;
 			align-items: start;
 			justify-content: end;
 			gap: 0.28rem;
+			margin: 0;
 			min-height: clamp(7.5rem, 8.6vw, 9rem);
 			padding: 2rem 0.6rem 0.6rem;
 			border-radius: 0.5rem;
 			isolation: isolate;
-			& + .release {
-				display: none;
+			&:not(:only-of-type) {
+				min-height: clamp(6.25rem, 6vw, 7rem);
 			}
 			@media (hover: hover) and (prefers-reduced-motion: no-preference) {
 				transition:
@@ -885,7 +929,7 @@ summary {
 		.release::before {
 			content: '';
 			z-index: 0;
-			background: linear-gradient(0deg, #06060ff7, #06060fcb 30%, #06060f85 50%, transparent 80%);
+			background: linear-gradient(0deg, #06060ff7, #06060fc9 35%, #06060f66 68%, transparent);
 		}
 		.release-title,
 		.languages {
@@ -926,20 +970,35 @@ summary {
 
 		&.compact {
 			.day {
+				grid-auto-rows: auto;
+				align-content: start;
 				min-height: 6rem;
 			}
 			.release {
-				flex: none;
+				flex-flow: row wrap;
+				justify-content: start;
+				align-items: center;
 				min-height: 0;
-				gap: 0.15rem;
+				gap: 0.15rem 0.35rem;
 				padding: 0.42rem;
 				&::before {
 					display: none;
 				}
 			}
 			.release-title {
+				order: -1;
+				width: 100%;
 				line-clamp: 1;
 				-webkit-line-clamp: 1;
+			}
+			.watched + .release-title {
+				padding-right: 1.3rem;
+			}
+			.languages {
+				display: contents;
+			}
+			.language {
+				gap: 0.2rem;
 			}
 			.episode {
 				position: static;
@@ -1012,6 +1071,15 @@ dialog {
 		}
 		.release {
 			padding: 2rem 0.4rem 0.4rem;
+		}
+		.episode {
+			left: 0.35rem;
+			padding-inline: 0.25rem;
+			gap: 0.15rem;
+			font-size: 0.65rem;
+		}
+		.watched {
+			right: 0.35rem;
 		}
 		.languages {
 			column-gap: 0.32rem;

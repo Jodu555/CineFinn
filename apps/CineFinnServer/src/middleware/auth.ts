@@ -175,7 +175,7 @@ export interface PotentialAuthedVars {
 type AuthVars<T extends boolean> =
     T extends true ? AuthedVars : PotentialAuthedVars;
 
-export function authFullMiddleware<T extends boolean>(
+export function _authFullMiddleware<T extends boolean>(
     cb: (user: Account) => boolean,
     failIfNotAuthenticated: T = true as T
 ): MiddlewareHandler<AuthVars<T>> {
@@ -303,9 +303,13 @@ export function authFullMiddleware<T extends boolean>(
 //     await next();
 // });
 
-export const authMiddleware = authFullMiddleware((user) => true, true);
+export const authFullMiddleware = (cb: (user: Account) => boolean): MiddlewareHandler<AuthVars<true>> => _authFullMiddleware(cb, true)
 
-export const mayAuthMiddleware = authFullMiddleware((user) => true, false);
+export const mayAuthFullMiddleware = (cb: (user: Account) => boolean): MiddlewareHandler<AuthVars<false>> => _authFullMiddleware(cb, false)
+
+export const authMiddleware = authFullMiddleware((user) => true);
+
+export const mayAuthMiddleware = mayAuthFullMiddleware((user) => true);
 
 
 export const authRouter = new Hono()

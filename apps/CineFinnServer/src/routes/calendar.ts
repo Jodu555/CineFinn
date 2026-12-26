@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { getCalendars } from "../sockets/scraper.socket.js";
 import { authMiddleware, mayAuthMiddleware } from "../middleware/auth.js";
-import { getFrontEndSeries } from "./index.js";
+import { getFrontEndSeries, languageSortIndex } from "./index.js";
 import type { Calendar, CalendarEpisode, CalendarEvent, Episode, Movie, timestamped } from "@cinefinn/types";
 import crypto from 'node:crypto';
 import { episodesTable, moviesTable, watchableEntitysTable, watchHistoryTable } from "../database.js";
@@ -154,7 +154,11 @@ const router = new Hono()
             })
         )
 
-        return c.json(events);
+        return c.json(events.map(event => {
+            event.languages = event.languages.sort((a, b) => languageSortIndex[a] - languageSortIndex[b])
+            event.languages = event.languages.slice(0, 1);
+            return event;
+        }));
     })
 
 export { router as calendarRouter };

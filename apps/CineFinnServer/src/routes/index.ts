@@ -18,7 +18,7 @@ import { cachingMiddleware, queryDatabase } from "../utils.js";
 import { generateSeriesID } from "../utils/IdGenerators.js";
 import { cacheRegistry } from "./admin/cache.js";
 
-const languageSortIndex = {
+export const languageSortIndex = {
     'GerDub': 0,
     'GerSub': 1,
     'GerSubK': 2,
