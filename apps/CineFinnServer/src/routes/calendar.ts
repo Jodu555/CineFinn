@@ -42,7 +42,7 @@ const router = new Hono()
         const user = c.get('credentials')?.user;
         const calendars = await getCalendars();
         if (calendars === undefined) {
-            return c.json({ message: 'Scraper Socket not connected Calendar not available', code: 'SCRAPER_NOT_CONNECTED' }, 400);
+            return c.json({ message: 'Scraper Socket not connected Calendar not available', code: 'E_SCRAPER_NOT_CONNECTED' }, 400);
         }
         const augmentedCalendar: Calendar<AugmentedCalendarEpisode> = {};
 

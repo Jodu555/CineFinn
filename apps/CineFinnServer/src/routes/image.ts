@@ -39,7 +39,7 @@ const router = new Hono()
     .get('/rewrite', async (c) => {
         const url = c.req.query('url');
         if (url == undefined) {
-            return c.json({ status: 'error', message: 'No URL provided' });
+            return c.json({ status: 'error', message: 'No URL provided' }, 400);
         }
         if (await imageStorage.has(url)) {
             const imageData = await imageStorage.get(url);
@@ -64,7 +64,7 @@ const router = new Hono()
             responseType: 'arraybuffer',
         });
         if (response.status != 200) {
-            return c.json({ status: 'error', message: 'Could not fetch image' });
+            return c.json({ status: 'error', message: 'Could not fetch image' }, 400);
         }
 
         const header = response.headers['content-type'];

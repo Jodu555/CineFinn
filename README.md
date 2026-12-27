@@ -87,6 +87,20 @@ And a more general package for the tryCatch, time stuff.
 - I am currently thinking about caching the full index and the partial index in memory. Something like redis. Meaning that the /index/all and /index/S-ID would get a significant speedup and the /index also with the partial index cache. When implementing this i need to think about how to handle the cache invalidation. But sinde the recrawl is deterministic, i can just invalidate the cache when the recrawl is done. And maybe already refill the cache with the new data when the recrawl is done. So that the user does not have to wait for the next request.
 - I need to consider which in memory cache to use. Redis or something else. Or maybe just use the Server Memory or write the cache to disk. Whatever happens to be faster and more reliable.
 
+## Some Thoughts on An Enforcable Error Contract Response
+
+I was thinking of all the different ways i handle errors. And On a clean way to generally handle them.
+I was thinking a general contract somethin like:
+
+```json
+{
+	"status": "error",
+	"message": "Description of the Error",
+	"code": "E_CODE_USED_FOR_LATER_TRANSLATION"
+	//Something Like E_PLAYLIST_NOT_FOUND or E_SCRAPER_NOT_CONNECTED
+}
+```
+
 ## Some Throughts on Adaptive Bitrate Streaming
 
 I already have a POC for this but nothing to speak off for now.
