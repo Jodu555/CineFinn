@@ -34,6 +34,7 @@
 	"scripts": {
 		"dev": "tsc --watch",
 		"build": "tsc",
+		"test": "node --experimental-test-module-mocks --test test/*.test.ts",
 		"typecheck": "tsc --noEmit"
 	},
 	"keywords": [],
