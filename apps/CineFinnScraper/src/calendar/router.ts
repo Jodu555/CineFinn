@@ -4,21 +4,19 @@ import { getStoCalendarFromFile, storeStoCalendar } from "./stoCalendar.js";
 
 const router = new Hono()
     .get('/store/sto', async (c) => {
-        console.time('Store STO Releases');
+        console.time('Store STO Calendar');
         const calendars = await storeStoCalendar();
-        console.timeEnd('Store STO Releases');
+        console.timeEnd('Store STO Calendar');
         return c.json(calendars);
-        return c.json({});
     })
     .get('/show/sto', async (c) => {
         const calendars = await getStoCalendarFromFile();
         return c.json(calendars);
-        return c.json({});
     })
     .get('/store/aniworld', async (c) => {
-        console.time('Store Aniworld Releases');
+        console.time('Store Aniworld Calendar');
         const calendars = await storeAniworldCalendar();
-        console.timeEnd('Store Aniworld Releases');
+        console.timeEnd('Store Aniworld Calendar');
         return c.json(calendars);
     })
     .get('/show/aniworld', async (c) => {
