@@ -177,7 +177,7 @@ export interface PotentialAuthedVars {
 type AuthVars<T extends boolean> =
     T extends true ? AuthedVars : PotentialAuthedVars;
 
-export function _authFullMiddleware<T extends boolean>(
+export function _authFullMiddleware<T extends boolean = true>(
     cb: (user: Account) => boolean,
     failIfNotAuthenticated: T = true as T
 ): MiddlewareHandler<AuthVars<T>> {
