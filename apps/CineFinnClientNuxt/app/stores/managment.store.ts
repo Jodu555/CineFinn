@@ -33,7 +33,7 @@ export const useManagmentStore = defineStore('managment', {
             }));
             this.loading = false;
             if (error) {
-                this.error = error.message || 'An unknown error occurred.';
+                this.error = apiErrorMessage(error);
                 return;
             }
             this.jobs = response;
@@ -58,7 +58,7 @@ export const useManagmentStore = defineStore('managment', {
             }));
             this.loading = false;
             if (error) {
-                this.error = error.data || 'An unknown error occurred.';
+                this.error = apiErrorMessage(error);
                 return;
             } else {
                 this.jobs = this.jobs.filter((job) => job.UUID !== jobUUID);

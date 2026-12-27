@@ -193,10 +193,10 @@ async function onSubmitStage1() {
 
 	if (fetchError) {
 		console.log(fetchError);
-		error.value = 'An error occurred while sending the reset token';
+		error.value = apiErrorMessage(fetchError, 'An error occurred while sending the reset token');
 		$swal.fire({
 			title: 'Error',
-			text: 'An error occurred while resetting your password',
+			text: error.value,
 			icon: 'error',
 			confirmButtonText: 'Ok',
 		});
@@ -228,10 +228,10 @@ async function onSubmitStage2() {
 
 	if (fetchError) {
 		console.log(fetchError);
-		error.value = 'Invalid reset token';
+		error.value = apiErrorMessage(fetchError, 'Could not verify the reset token.');
 		$swal.fire({
 			title: 'Error',
-			text: 'An error occurred while verifying your reset token! Please make sure you entered the correct token.',
+			text: error.value,
 			icon: 'error',
 			confirmButtonText: 'Ok',
 		});
@@ -262,10 +262,10 @@ async function onSubmitStage3() {
 
 	if (fetchError) {
 		console.log(fetchError);
-		error.value = 'Failed to set new password';
+		error.value = apiErrorMessage(fetchError, 'Failed to set new password');
 		$swal.fire({
 			title: 'Error',
-			text: 'An error occurred while setting your new password!',
+			text: error.value,
 			icon: 'error',
 			confirmButtonText: 'Ok',
 		});

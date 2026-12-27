@@ -219,7 +219,7 @@ async function loadKeys() {
 	} catch (e: any) {
 		$swal.fire({
 			title: 'Error',
-			text: 'Failed to load keys: ' + e.message,
+			text: apiErrorMessage(e, 'Failed to load keys.'),
 			icon: 'error',
 			...swalDarkConfig,
 		});
@@ -248,7 +248,7 @@ async function selectKey(key: string) {
 	} catch (e: any) {
 		$swal.fire({
 			title: 'Error',
-			text: 'Failed to load item: ' + e.message,
+			text: apiErrorMessage(e, 'Failed to load item.'),
 			icon: 'error',
 			...swalDarkConfig,
 		});
@@ -281,7 +281,7 @@ async function saveItem() {
 	} catch (e: any) {
 		$swal.fire({
 			title: 'Save Failed',
-			text: e.message,
+			text: apiErrorMessage(e, 'Failed to save item.'),
 			icon: 'error',
 			...swalDarkConfig,
 		});
@@ -326,7 +326,7 @@ async function deleteKey(key: string) {
 		} catch (e: any) {
 			$swal.fire({
 				title: 'Error',
-				text: 'Failed to delete: ' + e.message,
+				text: apiErrorMessage(e, 'Failed to delete item.'),
 				icon: 'error',
 				...swalDarkConfig,
 			});
@@ -378,7 +378,7 @@ async function clearCurrentCache() {
 		} catch (e: any) {
 			$swal.fire({
 				title: 'Error',
-				text: 'Failed to clear cache: ' + e.message,
+				text: apiErrorMessage(e, 'Failed to clear cache.'),
 				icon: 'error',
 				...swalDarkConfig,
 			});

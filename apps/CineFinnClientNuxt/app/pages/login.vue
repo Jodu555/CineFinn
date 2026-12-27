@@ -12,14 +12,10 @@
 							</div>
 						</div>
 						<div class="card-body px-4 pb-4">
-							<div
-								v-if="authStore.error != '' && !(form.usernameValid && form.passwordValid)"
-								class="alert alert-danger alert-dismissible fade show"
-								role="alert"
-							>
+							<div v-if="authStore.error" class="alert alert-danger alert-dismissible fade show" role="alert">
 								<font-awesome-icon icon="fa-solid fa-circle-exclamation" class="me-2" />
 								<strong>Error:</strong> {{ authStore.error }}
-								<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+								<button type="button" class="btn-close" @click="authStore.error = ''" aria-label="Close"></button>
 							</div>
 
 							<div class="d-flex justify-content-center gap-2 mb-4">
@@ -250,7 +246,7 @@ async function onLogin() {
 		loading.value = true;
 		const { error } = await tryCatch(() => authStore.login({ username: form.value.username, password: form.value.password }));
 
-		if (error) {
+		if (error || authStore.error) {
 			loading.value = false;
 			return;
 		}
@@ -276,6 +272,10 @@ async function onRegister() {
 			password: form.value.password,
 			token: form.value.token,
 		});
+		if (authStore.error) {
+			loading.value = false;
+			return;
+		}
 		form.value = {
 			username: '',
 			usernameValid: false,

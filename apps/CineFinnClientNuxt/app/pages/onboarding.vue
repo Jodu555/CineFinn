@@ -172,7 +172,7 @@ async function submitForm() {
 		loading.value = false;
 
 		if (error) {
-			errorMessage.value = error.data || 'An unknown error occurred.';
+			errorMessage.value = apiErrorMessage(error);
 			email.value = '';
 			emailValid.value = false;
 			return;
@@ -197,7 +197,7 @@ async function submitForm() {
 		loading.value = false;
 
 		if (error) {
-			errorMessage.value = error.data || 'An unknown error occurred.';
+			errorMessage.value = apiErrorMessage(error);
 			verificationCode.value = '';
 			verificationCodeValid.value = false;
 			return;

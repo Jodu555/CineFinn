@@ -96,7 +96,8 @@
 
 		<div v-if="status === 'pending'" class="empty-state text-center py-5" role="status">Loading releases…</div>
 		<div v-else-if="status === 'error'" class="empty-state text-center py-5" role="alert">
-			<p>Couldn’t load the release calendar.</p>
+			<p v-if="getApiError(calendarError)?.code === errors.E_SCRAPER_NOT_CONNECTED">The release calendar is unavailable while the scraper is offline.</p>
+			<p v-else>Couldn’t load the release calendar.</p>
 			<button type="button" class="control mx-auto" @click="refresh()">
 				<font-awesome-icon :icon="['fas', 'arrow-rotate-left']" /> Retry
 			</button>
@@ -198,6 +199,7 @@
 
 <script lang="ts" setup>
 import type { CalendarEvent, FrontendPlaylist, FrontendSeries } from '@cinefinn/types';
+import { errors } from '@cinefinn/types/shared';
 import { onClickOutside, useIntervalFn, useMediaQuery, useMounted } from '@vueuse/core';
 import { NuxtLink } from '#components';
 
@@ -213,7 +215,7 @@ const weekDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Satur
 
 type CalendarResponse = { events: CalendarEvent[]; index?: FrontendSeries[] };
 
-const [{ data: calendar, status, refresh }] = await Promise.all([
+const [{ data: calendar, status, error: calendarError, refresh }] = await Promise.all([
 	useFetch<CalendarResponse>(`${apiURL}/calendar`, {
 		key: `calendar-${authStore.user?.UUID ?? 'guest'}`,
 		headers: authStore.loggedIn ? { 'auth-token': authStore.authToken } : undefined,

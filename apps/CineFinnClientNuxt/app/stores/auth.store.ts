@@ -17,13 +17,13 @@ export const useAuthStore = defineStore('auth', {
     actions: {
         async login(credentials: { username: string; password: string; }) {
             this.error = '';
-            const { data, error } = await tryCatch.withError<FetchError>()(() => $fetch<{ token: string; error?: { message: string; }; }>(useAPIURL() + '/auth/login', {
+            const { data, error } = await tryCatch.withError<FetchError>()(() => $fetch<{ token: string }>(useAPIURL() + '/auth/login', {
                 method: 'POST',
                 body: JSON.stringify(credentials),
             }));
             if (error) {
                 DEBUG && console.log(error);
-                this.error = error.data || 'An unknown error occurred.';
+                this.error = apiErrorMessage(error);
                 return;
             }
 
@@ -38,7 +38,7 @@ export const useAuthStore = defineStore('auth', {
                 body: JSON.stringify(credentials),
             }));
             if (error) {
-                this.error = error.data || 'An unknown error occurred.';
+                this.error = apiErrorMessage(error);
                 return;
             }
 
@@ -102,7 +102,7 @@ export const useAuthStore = defineStore('auth', {
                 const { $swal } = useNuxtApp();
                 $swal.fire({
                     title: 'Error',
-                    text: 'An error occurred while logging out: ' + error.message,
+                    text: apiErrorMessage(error, 'An error occurred while logging out.'),
                     icon: 'error',
                     confirmButtonText: 'Ok',
                 });

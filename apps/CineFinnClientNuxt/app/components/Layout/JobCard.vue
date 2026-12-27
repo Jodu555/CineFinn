@@ -64,7 +64,7 @@ async function run(id: JobType) {
 		const { $swal } = useNuxtApp();
 		$swal.fire({
 			title: 'Error',
-			text: 'An error occurred while running the job ' + id + ': ' + error.message,
+			text: apiErrorMessage(error, 'An error occurred while running the job ' + id),
 			icon: 'error',
 			confirmButtonText: 'Ok',
 		});

@@ -1,3 +1,5 @@
+import type { ApiErrorCode } from '../shared/errors.js';
+
 export interface WatchHistory {
     UUID: string;
     account_UUID: string;
@@ -23,6 +25,7 @@ export type JobType = 'crawl' | 'generatePreviewImages' | 'checkForUpdates-smart
 
 export type CallJobError = {
     error: true;
+    code: ApiErrorCode;
     message: string;
 }
 

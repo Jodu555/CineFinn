@@ -1,16 +1,11 @@
 import type { FrontendPlaylist } from '@cinefinn/types/models/playlist';
+import type { ApiErrorResponse } from '@cinefinn/types/shared';
 import { tryCatch } from '@cinefinn/utilities/tryCatch';
 import type { FetchError } from 'ofetch';
 import { defineStore } from 'pinia';
 
 type PlaylistDetails = Pick<FrontendPlaylist, 'name' | 'description'>;
-type PlaylistError = FetchError<string | { message: string }>;
-const tryFetch = tryCatch.withError<PlaylistError>();
-
-function getErrorMessage(error: PlaylistError) {
-    const message = typeof error.data === 'string' ? error.data : error.data?.message;
-    return message || error.message || 'The playlist request failed.';
-}
+const tryFetch = tryCatch.withError<FetchError<ApiErrorResponse>>();
 
 export const usePlaylistStore = defineStore('playlist', {
     state: () => ({
@@ -29,7 +24,7 @@ export const usePlaylistStore = defineStore('playlist', {
             }));
             if (showLoading) this.loading = false;
             if (error) {
-                this.error = getErrorMessage(error);
+                this.error = apiErrorMessage(error);
                 return;
             }
             this.playlists = data;
@@ -45,7 +40,7 @@ export const usePlaylistStore = defineStore('playlist', {
                 body: JSON.stringify(body),
             }));
             if (error) {
-                this.error = getErrorMessage(error);
+                this.error = apiErrorMessage(error);
             } else {
                 await this.loadPlaylists();
                 if (this.error) {

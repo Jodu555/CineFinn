@@ -473,7 +473,7 @@
 </template>
 
 <script lang="ts" setup>
-import type { FrontendSeries } from '@cinefinn/types';
+import { errors, type FrontendSeries } from '@cinefinn/types';
 import type { FranchiseContent, FranchiseData, SubFranchise } from '@cinefinn/types/models/franchise';
 import { useIndexStore } from '~/stores/index.store';
 
@@ -593,7 +593,7 @@ async function saveFranchise(): Promise<void> {
 		$swal.fire({
 			icon: 'error',
 			title: 'Save Failed',
-			text: err?.data?.message || err?.message || 'Unable to save franchise. Please try again.',
+			text: apiErrorMessage(err, 'Unable to save franchise. Please try again.'),
 		});
 	} finally {
 		saving.value = false;
@@ -645,8 +645,11 @@ async function validateMovieId(): Promise<void> {
 			},
 		});
 		movieQueryResult.value = res;
-	} catch (err: any) {
-		movieQueryError.value = err?.data?.message || 'Invalid movie ID';
+	} catch (err) {
+		const error = getApiError(err);
+		movieQueryError.value = error?.code === errors.E_MOVIE_NOT_FOUND && error.details
+			? `Movie ${error.details.movieUUID} was not found.`
+			: error?.message || 'Invalid movie ID';
 		movieQueryResult.value = null;
 	} finally {
 		movieQueryLoading.value = false;
@@ -897,7 +900,7 @@ async function confirmDelete(franchise: FranchiseData): Promise<void> {
 		$swal.fire({
 			icon: 'error',
 			title: 'Delete Failed',
-			text: err?.data?.message || err?.message || 'Unable to delete franchise.',
+			text: apiErrorMessage(err, 'Unable to delete franchise.'),
 		});
 	} finally {
 		deleting.value = null;

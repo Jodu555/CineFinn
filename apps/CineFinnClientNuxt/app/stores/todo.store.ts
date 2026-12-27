@@ -32,7 +32,7 @@ export const useTodoStore = defineStore('todo', {
             if (error) {
                 console.log(error);
                 this.loading = false;
-                this.error = error.message;
+                this.error = apiErrorMessage(error);
                 return;
             }
             this.list = todos;
@@ -177,7 +177,7 @@ export const useTodoStore = defineStore('todo', {
                         showConfirmButton: false,
                         timer: 3000,
                         icon: 'error',
-                        title: `${error.message || 'An Error occurd'}`,
+                        titleText: apiErrorMessage(error),
                         timerProgressBar: true,
                     });
                     return;
@@ -206,7 +206,7 @@ export const useTodoStore = defineStore('todo', {
                         showConfirmButton: false,
                         timer: 3000,
                         icon: 'error',
-                        title: `${imageError.message || 'An Error occurd'}`,
+                        titleText: apiErrorMessage(imageError),
                         timerProgressBar: true,
                     });
                 }

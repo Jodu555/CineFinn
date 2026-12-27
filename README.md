@@ -87,19 +87,54 @@ And a more general package for the tryCatch, time stuff.
 - I am currently thinking about caching the full index and the partial index in memory. Something like redis. Meaning that the /index/all and /index/S-ID would get a significant speedup and the /index also with the partial index cache. When implementing this i need to think about how to handle the cache invalidation. But sinde the recrawl is deterministic, i can just invalidate the cache when the recrawl is done. And maybe already refill the cache with the new data when the recrawl is done. So that the user does not have to wait for the next request.
 - I need to consider which in memory cache to use. Redis or something else. Or maybe just use the Server Memory or write the cache to disk. Whatever happens to be faster and more reliable.
 
-## Some Thoughts on An Enforcable Error Contract Response
+## HTTP API errors
 
-I was thinking of all the different ways i handle errors. And On a clean way to generally handle them.
-I was thinking a general contract somethin like:
+CineFinnServer returns a 4xx or 5xx status and a JSON body for failed requests. For example, a missing playlist returns HTTP 404:
 
 ```json
 {
 	"status": "error",
-	"message": "Description of the Error",
-	"code": "E_CODE_USED_FOR_LATER_TRANSLATION"
-	//Something Like E_PLAYLIST_NOT_FOUND or E_SCRAPER_NOT_CONNECTED
+	"message": "Playlist not found.",
+	"code": "E_PLAYLIST_NOT_FOUND",
+	"details": { "playlistUUID": "PL-1234" }
 }
 ```
+
+Use `code` for translations and application logic. `message` is a safe English fallback and can change. The [shared catalog](packages/Types/src/shared/errors.ts) defines each code, default HTTP status and message once. It is exported through `@cinefinn/types` and `@cinefinn/types/shared`.
+
+```ts
+import { errors, isApiErrorResponse, type ApiErrorCode } from '@cinefinn/types';
+
+const translations: Partial<Record<ApiErrorCode, string>> = {
+	[errors.E_PLAYLIST_NOT_FOUND]: 'Playlist nicht gefunden.',
+};
+
+function describeError(body: unknown) {
+	if (!isApiErrorResponse(body)) return 'Request failed.';
+	return translations[body.code] ?? body.message;
+}
+```
+
+In Nuxt, `getApiError(error)` reads the typed body from a `$fetch` or `useFetch` error. `apiErrorMessage(error, fallback)` also handles network errors.
+
+Pass optional public context as the second argument to `ApiError`. Without it, the response omits `details`. The shared `detailFields` validators define the allowed fields per code and give TypeScript the types for both server and client.
+
+```ts
+// Server
+throw new ApiError(errors.E_WATCHABLE_NOT_FOUND, { watchableUUID });
+
+// Nuxt, inside a catch block
+const failure = getApiError(error);
+if (failure?.code === errors.E_WATCHABLE_NOT_FOUND) {
+	console.log(failure.details?.watchableUUID);
+}
+```
+
+Only include public fields. Keep passwords, tokens, private URLs, database records and raw exceptions out of `details`.
+
+Parse JSON with `schema.parse(await readJson(c))`. The [Hono error handler](apps/CineFinnServer/src/apiErrors.ts) handles malformed JSON and schema validation (400), unknown routes (404), and unexpected failures (500). Schema failures include `details.issues` with each field's path, validation code and message. Proxies preserve upstream HTTP error statuses. `HEAD` responses have no body, and a stream that has already started cannot switch to JSON.
+
+After adding a code, run `pnpm --filter @cinefinn/types build` to refresh the workspace exports, then `pnpm typecheck` and `pnpm --filter @cinefinn/cinefinnserver test`.
 
 ## Some Throughts on Adaptive Bitrate Streaming
 

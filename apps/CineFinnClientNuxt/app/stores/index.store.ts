@@ -122,7 +122,7 @@ export const useIndexStore = defineStore('index', {
             if (requestId !== this.overviewRequestId) return null;
             this.loading = false;
             if (error) {
-                this.overviewError = error instanceof Error ? error.message : String(error);
+                this.overviewError = apiErrorMessage(error, 'Could not load the series overview.');
                 console.log(`Failed to load watch overview for ${seriesID}`, error);
                 return null;
             }

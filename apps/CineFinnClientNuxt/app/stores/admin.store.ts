@@ -31,7 +31,7 @@ export const useAdminStore = defineStore('admin', {
                 },
             }));
             if (error) {
-                this.error = error.data || 'An unknown error occurred.';
+                this.error = apiErrorMessage(error);
                 return;
             } else {
                 this.overview = data;
@@ -47,7 +47,7 @@ export const useAdminStore = defineStore('admin', {
                 },
             }));
             if (error) {
-                this.error = error.data || 'An unknown error occurred.';
+                this.error = apiErrorMessage(error);
                 return;
             } else {
                 this.accounts = data;
@@ -63,7 +63,7 @@ export const useAdminStore = defineStore('admin', {
                 },
             }));
             if (error) {
-                this.error = error.data || 'An unknown error occurred.';
+                this.error = apiErrorMessage(error);
             } else {
                 this.subsystems = data;
             }
@@ -78,7 +78,7 @@ export const useAdminStore = defineStore('admin', {
                 },
             }));
             if (error) {
-                this.error = error.data || 'An unknown error occurred.';
+                this.error = apiErrorMessage(error);
                 return;
             } else {
                 this.movingItems = data;
@@ -97,7 +97,7 @@ export const useAdminStore = defineStore('admin', {
                 },
             }));
             if (error) {
-                this.error = error.data || 'An unknown error occurred.';
+                this.error = apiErrorMessage(error);
                 return;
             }
         },
@@ -121,7 +121,7 @@ export const useAdminStore = defineStore('admin', {
                 useNuxtApp().$toast.fire({
                     toast: true,
                     title: 'Error',
-                    text: error.data || 'An unknown error occurred.',
+                    text: apiErrorMessage(error),
                     icon: 'error',
                 });
                 return;
@@ -145,7 +145,7 @@ export const useAdminStore = defineStore('admin', {
                 useNuxtApp().$toast.fire({
                     toast: true,
                     title: 'Error',
-                    text: error.data || 'An unknown error occurred.',
+                    text: apiErrorMessage(error),
                     icon: 'error',
                 });
                 return;
@@ -163,7 +163,7 @@ export const useAdminStore = defineStore('admin', {
                 },
             }));
             if (error) {
-                this.error = error.data || 'An unknown error occurred.';
+                this.error = apiErrorMessage(error);
                 return;
             } else {
                 this.emails = data;
@@ -179,7 +179,7 @@ export const useAdminStore = defineStore('admin', {
                 },
             }));
             if (error) {
-                this.error = error.data || 'An unknown error occurred.';
+                this.error = apiErrorMessage(error);
                 return;
             } else {
                 this.config = data;
@@ -199,7 +199,7 @@ export const useAdminStore = defineStore('admin', {
                 },
             }));
             if (error) {
-                this.error = error.data || 'An unknown error occurred.';
+                this.error = apiErrorMessage(error);
                 return;
             } else {
                 this.config = data;
@@ -215,7 +215,7 @@ export const useAdminStore = defineStore('admin', {
             }));
             this.loading = false;
             if (error) {
-                this.error = error.data || 'An unknown error occurred.';
+                this.error = apiErrorMessage(error);
                 return;
             } else {
                 this.ignoranceItems = data;
@@ -230,7 +230,7 @@ export const useAdminStore = defineStore('admin', {
                 body: data,
             }));
             if (error) {
-                this.error = error.data || 'An unknown error occurred.';
+                this.error = apiErrorMessage(error);
                 return;
             } else {
                 await this.loadIgnoranceItems();
@@ -244,7 +244,7 @@ export const useAdminStore = defineStore('admin', {
                 },
             }));
             if (error) {
-                this.error = error.data || 'An unknown error occurred.';
+                this.error = apiErrorMessage(error);
                 return;
             } else {
                 await this.loadIgnoranceItems();
@@ -274,7 +274,7 @@ export const useAdminStore = defineStore('admin', {
                 },
             }));
             if (error) {
-                this.error = error.data || 'An unknown error occurred.';
+                this.error = apiErrorMessage(error);
                 return;
             } else {
                 return data;
