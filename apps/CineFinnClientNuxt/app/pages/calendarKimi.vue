@@ -126,19 +126,18 @@
 						<span class="day-name">{{ day.label }}</span>
 					</h3>
 					<span v-if="day.isToday" class="today-label">Today</span>
-					<button v-if="day.events.length > dayPreviewLimit" type="button" class="more" aria-haspopup="dialog" @click="openDay(day)">
+					<button v-if="showMonthGrid && day.events.length > dayPreviewLimit" type="button" class="more" aria-haspopup="dialog" @click="openDay(day)">
 						+{{ day.events.length - dayPreviewLimit }} more
 					</button>
 				</div>
 
-				<button
+				<component
 					v-for="(event, index) in day.events"
+					:is="showMonthGrid ? 'button' : event.watchLink ? NuxtLink : 'div'"
 					:key="event.UUID"
-					type="button"
 					class="release"
-					:class="{ 'd-lg-none': !listView && index >= dayPreviewLimit }"
-					aria-haspopup="dialog"
-					@click="openDay(day)"
+					:class="{ 'd-lg-none': showMonthGrid && index >= dayPreviewLimit }"
+					v-bind="showMonthGrid ? { type: 'button', 'aria-haspopup': 'dialog', onClick: () => openDay(day) } : { to: event.watchLink }"
 				>
 					<img v-if="!isCompact && event.image" class="cover" :src="event.image" loading="lazy" alt="" @error="hideBrokenCover" />
 					<span class="episode" :title="event.releaseLabel">
@@ -158,7 +157,7 @@
 					<span v-if="event.playlistNames" class="release-playlist text-truncate" :title="event.playlistNames">
 						<font-awesome-icon :icon="['fas', 'bookmark']" class="me-2" />{{ event.playlistNames }}
 					</span>
-				</button>
+				</component>
 			</section>
 		</div>
 
@@ -199,7 +198,8 @@
 
 <script lang="ts" setup>
 import type { CalendarEvent, FrontendPlaylist, FrontendSeries } from '@cinefinn/types';
-import { onClickOutside, useIntervalFn, useMounted } from '@vueuse/core';
+import { onClickOutside, useIntervalFn, useMediaQuery, useMounted } from '@vueuse/core';
+import { NuxtLink } from '#components';
 
 definePageMeta({ middleware: 'may-auth' });
 useSeoMeta({ title: 'Cinema | Release Calendar' });
@@ -254,6 +254,8 @@ const currentMonthLabel = computed(() => currentDate.value.toLocaleDateString('e
 const isCompact = ref(false);
 const dayPreviewLimit = computed(() => (isCompact.value ? 3 : 2));
 const listView = ref(false);
+const desktop = useMediaQuery('(min-width: 992px)');
+const showMonthGrid = computed(() => !listView.value && (!mounted.value || desktop.value));
 const filtersOpen = ref(false);
 const selectedLanguages = ref([...availableLanguages.value]);
 const filterWatched = ref(false);
@@ -440,6 +442,7 @@ function hideBrokenCover(event: Event) {
 	}
 
 	button,
+	a.release,
 	summary,
 	label {
 		cursor: pointer;
@@ -689,7 +692,8 @@ summary {
 	background: #191926;
 	color: white;
 	text-align: left;
-	&:hover {
+	text-decoration: none;
+	&:is(button, a):hover {
 		background: #222235;
 	}
 }
