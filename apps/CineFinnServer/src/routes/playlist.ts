@@ -1,3 +1,5 @@
+import { errors } from '@cinefinn/types/shared';
+import { ApiError, readJson } from '../apiErrors.js';
 import { Hono } from "hono";
 import { authMiddleware } from "../middleware/auth.js";
 import { playlistsTable, seriesTable } from "../database.js";
@@ -33,8 +35,7 @@ const router = new Hono()
         return c.json(playlists);
     })
     .post('/', authMiddleware, async (c) => {
-        const jsonBody = await c.req.json();
-        const playlistData = playlistCreateSchema.parse(jsonBody);
+        const playlistData = playlistCreateSchema.parse(await readJson(c));
 
         const user = c.get('credentials').user;
 
@@ -57,8 +58,7 @@ const router = new Hono()
         });
     })
     .put('/:UUID', authMiddleware, async (c) => {
-        const jsonBody = await c.req.json();
-        const playlistData = playlistCreateSchema.parse(jsonBody);
+        const playlistData = playlistCreateSchema.parse(await readJson(c));
 
         const user = c.get('credentials').user;
 
@@ -69,9 +69,7 @@ const router = new Hono()
         });
 
         if (playlist == undefined) {
-            return c.json({
-                message: 'Playlist not found',
-            }, 404);
+            throw new ApiError(errors.E_PLAYLIST_NOT_FOUND, { playlistUUID: c.req.param('UUID') });
         }
 
         await playlistsTable.update({
@@ -98,9 +96,7 @@ const router = new Hono()
         });
 
         if (playlist == undefined) {
-            return c.json({
-                message: 'Playlist not found',
-            }, 404);
+            throw new ApiError(errors.E_PLAYLIST_NOT_FOUND, { playlistUUID: c.req.param('UUID') });
         }
 
         await playlistsTable.delete({
@@ -135,15 +131,11 @@ const router = new Hono()
         ]);
 
         if (playlist == undefined) {
-            return c.json({
-                message: 'Playlist not found',
-            }, 404);
+            throw new ApiError(errors.E_PLAYLIST_NOT_FOUND, { playlistUUID });
         }
 
         if (series == undefined) {
-            return c.json({
-                message: 'Series with that UUID not found',
-            }, 404);
+            throw new ApiError(errors.E_SERIES_NOT_FOUND, { seriesUUID: itemUUID });
         }
 
         await playlistsTable.update({
@@ -172,15 +164,11 @@ const router = new Hono()
         });
 
         if (playlist == undefined) {
-            return c.json({
-                message: 'Playlist not found',
-            }, 404);
+            throw new ApiError(errors.E_PLAYLIST_NOT_FOUND, { playlistUUID });
         }
 
         if (playlist.items.find(UUID => UUID === itemUUID) === undefined) {
-            return c.json({
-                message: 'Item not found in playlist',
-            }, 404);
+            throw new ApiError(errors.E_PLAYLIST_ITEM_NOT_FOUND, { playlistUUID, itemUUID });
         }
 
         await playlistsTable.update({

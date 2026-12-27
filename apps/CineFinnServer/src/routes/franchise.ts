@@ -1,6 +1,7 @@
+import { errors } from '@cinefinn/types/shared';
+import { ApiError, readJson } from '../apiErrors.js';
 import { Hono } from "hono";
 import { authMiddleware } from "../middleware/auth.js";
-import { HTTPException } from "hono/http-exception";
 import z from "zod";
 import type { FranchiseContent, FranchiseContentExtended, FranchiseContentMovieExtened, FranchiseData, FranchiseDataExtended, SubFranchiseExtended } from "@cinefinn/types/models/franchise";
 import { franchiseTable, moviesTable, watchableEntitysTable } from "../database.js";
@@ -674,7 +675,7 @@ export async function augmentFranchiseData(data: FranchiseData): Promise<Franchi
     const augmentFranchiseContent = async (c: FranchiseContent): Promise<FranchiseContentExtended> => {
         if (c.type === 'movie') {
             const movie = await moviesTable.getOne({ UUID: c.id });
-            if (!movie) throw new Error(`Movie with UUID ${c.id} not found`);
+            if (!movie) throw new ApiError(errors.E_MOVIE_NOT_FOUND, { movieUUID: c.id });
             return {
                 ...c,
                 item: movie,
@@ -715,9 +716,7 @@ const router = new Hono()
         const { slug } = c.req.param();
         const franchise = await franchiseTable.getOne({ id: slug.toLowerCase() });
         if (!franchise) {
-            throw new HTTPException(404, {
-                message: `Franchise with slug '${slug}' not found`,
-            });
+            throw new ApiError(errors.E_FRANCHISE_NOT_FOUND, { franchiseId: slug });
         }
 
         return c.json(await augmentFranchiseData(franchise));
@@ -727,9 +726,7 @@ const router = new Hono()
         const movie = await moviesTable.getOne({ UUID: movieID });
 
         if (!movie) {
-            throw new HTTPException(404, {
-                message: `Movie with UUID '${movieID}' not found`,
-            });
+            throw new ApiError(errors.E_MOVIE_NOT_FOUND, { movieUUID: movieID });
         }
 
         return c.json({
@@ -738,26 +735,11 @@ const router = new Hono()
         });
     })
     .post('/', authMiddleware, async (c) => {
-        const body = await c.req.json();
-        const result = FranchiseDataSchema.safeParse(body);
-
-        if (!result.success) {
-            return c.json(
-                {
-                    message: "Validation failed",
-                    errors: z.treeifyError(result.error),
-                },
-                400
-            );
-        }
-
-        const data = result.data;
+        const data = FranchiseDataSchema.parse(await readJson(c));
         const key = data.id.toLowerCase();
 
         if (await franchiseTable.getOne({ id: key }) != undefined) {
-            throw new HTTPException(409, {
-                message: `Franchise with id '${data.id}' already exists`,
-            });
+            throw new ApiError(errors.E_FRANCHISE_ALREADY_EXISTS, { franchiseId: data.id });
         }
         await franchiseTable.create(data);
         await sendFranchisesUpdate();
@@ -767,27 +749,15 @@ const router = new Hono()
         const { id } = c.req.param();
         const key = id.toLowerCase();
 
-        if (franchiseTable.getOne({ id: key }) == undefined) {
-            throw new HTTPException(404, {
-                message: `Franchise with id '${id}' not found`,
-            });
+        if (await franchiseTable.getOne({ id: key }) == undefined) {
+            throw new ApiError(errors.E_FRANCHISE_NOT_FOUND, { franchiseId: id });
         }
 
-        const body = await c.req.json();
-        const result = FranchiseDataSchema.safeParse(body);
-
-        if (!result.success) {
-            return c.json(
-                {
-                    message: "Validation failed",
-                    errors: z.treeifyError(result.error),
-                },
-                400
-            );
-        }
-
-        const data = result.data;
+        const data = FranchiseDataSchema.parse(await readJson(c));
         const newKey = data.id.toLowerCase();
+        if (newKey !== key && await franchiseTable.getOne({ id: newKey }) != undefined) {
+            throw new ApiError(errors.E_FRANCHISE_ALREADY_EXISTS, { franchiseId: data.id });
+        }
         await franchiseTable.update({ id: key }, data);
         await sendFranchisesUpdate();
         return c.json(data);
@@ -796,10 +766,8 @@ const router = new Hono()
         const { id } = c.req.param();
         const key = id.toLowerCase();
 
-        if (franchiseTable.getOne({ id: key }) == undefined) {
-            throw new HTTPException(404, {
-                message: `Franchise with id '${id}' not found`,
-            });
+        if (await franchiseTable.getOne({ id: key }) == undefined) {
+            throw new ApiError(errors.E_FRANCHISE_NOT_FOUND, { franchiseId: id });
         }
 
         await franchiseTable.delete({ id: key });

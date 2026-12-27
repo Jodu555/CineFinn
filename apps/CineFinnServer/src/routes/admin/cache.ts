@@ -1,3 +1,5 @@
+import { errors } from '@cinefinn/types/shared';
+import { ApiError, readJson } from '../../apiErrors.js';
 import { Hono } from 'hono';
 import type { Storage } from 'unstorage';
 import { authFullMiddleware } from '../../middleware/auth.js';
@@ -15,10 +17,7 @@ export const cacheRouter = new Hono()
         const storage = cacheRegistry.get(name);
 
         if (!storage) {
-            return c.json({
-                status: 'error',
-                message: `Cache "${name}" not found in registry.`,
-            }, 404);
+            throw new ApiError(errors.E_CACHE_NOT_FOUND, { cacheName: name });
         }
 
         const keys = await storage.getKeys();
@@ -33,20 +32,14 @@ export const cacheRouter = new Hono()
 
         const storage = cacheRegistry.get(name);
         if (!storage) {
-            return c.json({
-                status: 'error',
-                message: 'Cache not found',
-            }, 404);
+            throw new ApiError(errors.E_CACHE_NOT_FOUND, { cacheName: name });
         }
 
         const item = await storage.getItem(key);
 
         // Unstorage returns null if not found usually, but we return 404 for a REST API feel
         if (item === null || item === undefined) {
-            return c.json({
-                status: 'error',
-                message: 'Item not found',
-            }, 404);
+            throw new ApiError(errors.E_CACHE_ITEM_NOT_FOUND, { cacheName: name });
         }
 
         return c.json({
@@ -60,27 +53,15 @@ export const cacheRouter = new Hono()
         const storage = cacheRegistry.get(name);
 
         if (!storage) {
-            return c.json({
-                status: 'error',
-                message: 'Cache not found',
-            }, 404);
+            throw new ApiError(errors.E_CACHE_NOT_FOUND, { cacheName: name });
         }
 
-        try {
-            // We assume the client sends the raw JSON value to be stored
-            const value = await c.req.json();
-            await storage.setItem(key, value);
-
-            return c.json({
-                status: 'success',
-                message: 'Item saved',
-            });
-        } catch (err) {
-            return c.json({
-                status: 'error',
-                message: 'Invalid JSON body',
-            }, 400);
-        }
+        const value = await readJson(c);
+        await storage.setItem(key, value);
+        return c.json({
+            status: 'success',
+            message: 'Item saved',
+        });
     })
     .delete('/caches/:name/items/:key{.*}', authFullMiddleware((user) => user.role >= Role.Mod), async (c) => {
         const name = c.req.param('name');
@@ -88,10 +69,7 @@ export const cacheRouter = new Hono()
         const storage = cacheRegistry.get(name);
 
         if (!storage) {
-            return c.json({
-                status: 'error',
-                message: 'Cache not found',
-            }, 404);
+            throw new ApiError(errors.E_CACHE_NOT_FOUND, { cacheName: name });
         }
 
         await storage.removeItem(key);
@@ -106,10 +84,7 @@ export const cacheRouter = new Hono()
         const storage = cacheRegistry.get(name);
 
         if (!storage) {
-            return c.json({
-                status: 'error',
-                message: 'Cache not found',
-            }, 404);
+            throw new ApiError(errors.E_CACHE_NOT_FOUND, { cacheName: name });
         }
 
         // Clears all keys in this storage instance

@@ -38,11 +38,15 @@ import packageJson from '../package.json' with { type: 'json' };
 import { httpInstrumentationMiddleware } from '@hono/otel';
 import { matchedRoutes } from 'hono/route';
 import { calendarRouter } from './routes/calendar.js';
+import { errors } from '@cinefinn/types/shared';
+import { errorResponse, handleApiError } from './apiErrors.js';
 
 
 export const app = new Hono({
     strict: false,
 })
+    .onError(handleApiError)
+    .notFound(c => errorResponse(c, errors.E_ROUTE_NOT_FOUND))
     .use(httpInstrumentationMiddleware({
         serviceName: packageJson.name,
         serviceVersion: packageJson.version,
@@ -69,7 +73,14 @@ export const app = new Hono({
     }))
     .use('*', registerMetrics)
     .route('', metricsRouter)
-    .use('/images/*', serveStatic({
+    .use('/images/*', async (c, next) => {
+        await next();
+        // serveStatic returns an empty 416 with Content-Range and the image MIME type.
+        if (c.res.status === 416) {
+            c.header('Cache-Control', 'no-store');
+            c.res = errorResponse(c, errors.E_RANGE_NOT_SATISFIABLE);
+        }
+    }, serveStatic({
         root: getConfig().imagePath,
         rewriteRequestPath: (path, c) => {
             return path.replace(/^\/images/, '');

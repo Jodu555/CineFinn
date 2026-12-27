@@ -1,11 +1,12 @@
 import fs from 'fs';
 import { Hono, type Context } from "hono";
-import { authMiddleware } from "../middleware/auth.js";
+import { authMiddleware, type AuthedVars } from "../middleware/auth.js";
 import { watchableEntitysTable } from "../database.js";
 import { stream, streamSSE } from 'hono/streaming';
 import { getSubSocketByID } from '../sockets/subsystem.socket.js';
 import { tryCatch } from '@cinefinn/utilities/tryCatch';
-import { proxy } from 'hono/proxy';
+import { errors } from '@cinefinn/types/shared';
+import { errorResponse, proxyApi } from '../apiErrors.js';
 import { parseHttpRange } from '@cinefinn/utilities/range';
 
 
@@ -22,7 +23,7 @@ const router = new Hono()
             // Find the watchable entity
             const watchableEntity = await watchableEntitysTable.getOne({ UUID: watchableEntityUUID });
             if (!watchableEntity) {
-                return c.json({ message: 'Watchable Entity not found' }, 404);
+                return errorResponse(c, errors.E_WATCHABLE_ENTITY_NOT_FOUND, { watchableEntityUUID });
             }
 
             const filePath = watchableEntity.filePath.replaceAll('/media/big/CineFinn-data/', '/mnt/cinefinn/');
@@ -36,20 +37,20 @@ const router = new Hono()
             if (watchableEntity.subID === 'main') {
                 if (!fs.existsSync(filePath)) {
                     debug && console.log('Video file on main subID not found');
-                    return c.json({ message: 'Video file not found' }, 404);
+                    return errorResponse(c, errors.E_VIDEO_FILE_NOT_FOUND, { watchableEntityUUID });
                 }
                 stat = fs.statSync(filePath);
             } else {
                 const { data: subSocket, error } = await tryCatch(() => getSubSocketByID(watchableEntity.subID));
                 if (error != null || subSocket == null) {
                     debug && console.log('Sub-system socket not found for subID', watchableEntity.subID, 'error:', error);
-                    return c.json({ message: 'SubSystem not found' }, 404);
+                    return errorResponse(c, errors.E_SUBSYSTEM_NOT_CONNECTED, { watchableEntityUUID });
                 }
 
                 if (subSocket.data.auth.endpoint !== false) {
                     const proxyPath = `${subSocket.data.auth.endpoint}video?ptoken=${subSocket.data.auth.ptoken}&videoPath=${encodeURIComponent(filePath)}`;
                     debug && console.log('Proxying video request to sub-system', watchableEntity.subID, 'proxyPath:', proxyPath);
-                    return proxy(proxyPath, {
+                    return proxyApi(c, proxyPath, {
                         headers: {
                             'ptoken': subSocket.data.auth.ptoken,
                             'Range': c.req.header('Range') || '',
@@ -87,7 +88,8 @@ const router = new Hono()
                         debug && console.log('Sub-system sent an invalid videoStats response', info);
                         reject(new Error('Sub-system sent an invalid videoStats response'));
                     });
-                });
+                }).catch(() => null);
+                if (!stat) return errorResponse(c, errors.E_SUBSYSTEM_REQUEST_FAILED, { watchableEntityUUID });
             }
             debug && console.log('Got fileSize', stat.size, watchableEntity.subID);
             const fileSize = stat.size;
@@ -97,7 +99,7 @@ const router = new Hono()
             if (parsedRange.state === 'invalid') {
                 debug && console.log('Unfulfillable Range header:', range);
                 c.header('Content-Range', `bytes */${fileSize}`);
-                return c.body(null, 416);
+                return errorResponse(c, errors.E_RANGE_NOT_SATISFIABLE);
             }
             const start = parsedRange.state === 'applied' ? parsedRange.start : 0;
             const end = parsedRange.state === 'applied' ? parsedRange.end : fileSize - 1;
@@ -160,7 +162,7 @@ const router = new Hono()
 
         } catch (error) {
             console.error('Error in video streaming:', error);
-            return c.json({ message: 'Internal server error' }, 500);
+            return errorResponse(c, errors.E_INTERNAL_SERVER_ERROR);
         }
     });
 
@@ -171,7 +173,7 @@ async function createVideoStreamOverSocket(
     requestId: string,
     filePath: string,
     opts: { start: number; end: number; },
-    c: Context,
+    c: Context<AuthedVars, '/:watchableEntityUUID'>,
     fileSize: number // Add fileSize as a parameter to build the Content-Range header
 ) {
     const requestIdShort = requestId.split('-')[0];
@@ -180,7 +182,7 @@ async function createVideoStreamOverSocket(
     const { data: subSocket, error } = await tryCatch(() => getSubSocketByID(subID));
 
     if (error != null || subSocket == null) {
-        return c.json(error ?? { message: 'SubSystem not found' }, 500);
+        return errorResponse(c, errors.E_SUBSYSTEM_NOT_CONNECTED, { watchableEntityUUID: c.req.param('watchableEntityUUID') });
     }
 
     const contentLength = opts.end - opts.start + 1;

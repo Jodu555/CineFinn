@@ -1,3 +1,5 @@
+import { errors } from '@cinefinn/types/shared';
+import { ApiError, readJson } from '../apiErrors.js';
 import { Hono } from "hono";
 import { authFullMiddleware } from "../middleware/auth.js";
 import { Role } from "@cinefinn/types/models/user";
@@ -5,8 +7,6 @@ import z from "zod";
 import { getConfig } from "../config.js";
 import path from "path";
 import fs from "fs";
-import { tryCatch } from "@cinefinn/utilities/tryCatch";
-import { HTTPException } from "hono/http-exception";
 import { seriesTable, watchableEntitysTable } from "../database.js";
 import { isEpisode, isMovie, watchableUUIDToWatchable } from "../utils.js";
 import { sanitizeFileName } from "../fileutils.js";
@@ -22,37 +22,37 @@ const presignedRequests = new Map<string, z.infer<typeof presignMeta>>();
 
 const router = new Hono()
     .post('/createPresignedURL', authFullMiddleware((user) => user.role >= Role.Mod), async (c) => {
-        const jsonBody = await c.req.json();
-        const presignMetaData = presignMeta.parse(jsonBody);
+        const presignMetaData = presignMeta.parse(await readJson(c));
+        const { seriesUUID, watchableUUID, watchableEntityUUID, type } = presignMetaData;
 
-        if (await seriesTable.getOne({ UUID: presignMetaData.seriesUUID }) == undefined) {
-            throw new HTTPException(400, { message: 'No such series' });
+        if (await seriesTable.getOne({ UUID: seriesUUID }) == undefined) {
+            throw new ApiError(errors.E_SERIES_NOT_FOUND, { seriesUUID });
         }
 
-        const watchable = await watchableUUIDToWatchable(presignMetaData.watchableUUID);
+        const watchable = await watchableUUIDToWatchable(watchableUUID);
         if (watchable == undefined) {
-            throw new HTTPException(400, { message: 'No such watchable' });
+            throw new ApiError(errors.E_WATCHABLE_NOT_FOUND, { watchableUUID });
         }
 
-        if (watchable.serie_UUID !== presignMetaData.seriesUUID) {
-            throw new HTTPException(400, { message: 'Watchable does not belong to the specified series' });
+        if (watchable.serie_UUID !== seriesUUID) {
+            throw new ApiError(errors.E_WATCHABLE_SERIES_MISMATCH, { watchableUUID, seriesUUID });
         }
 
-        const watchableEntity = await watchableEntitysTable.getOne({ UUID: presignMetaData.watchableEntityUUID, serie_UUID: presignMetaData.seriesUUID })
+        const watchableEntity = await watchableEntitysTable.getOne({ UUID: watchableEntityUUID, serie_UUID: seriesUUID });
         if (watchableEntity == undefined) {
-            throw new HTTPException(400, { message: 'No such watchable entity' });
+            throw new ApiError(errors.E_WATCHABLE_ENTITY_NOT_FOUND, { watchableEntityUUID });
         }
 
         if (watchableEntity.watchable_UUID !== watchable.UUID) {
-            throw new HTTPException(400, { message: 'Watchable entity does not belong to the specified watchable' });
+            throw new ApiError(errors.E_WATCHABLE_ENTITY_MISMATCH, { watchableEntityUUID, watchableUUID });
         }
 
-        if (isMovie(watchable) && presignMetaData.type !== 'movie') {
-            throw new HTTPException(400, { message: 'Invalid type for watchable expected episode got movie' });
+        if (isMovie(watchable) && type !== 'movie') {
+            throw new ApiError(errors.E_WATCHABLE_TYPE_MISMATCH, { watchableUUID, expected: type, actual: 'movie' });
         }
 
-        if (isEpisode(watchable) && presignMetaData.type !== 'episode') {
-            throw new HTTPException(400, { message: 'Invalid type for watchable expected movie got episode' });
+        if (isEpisode(watchable) && type !== 'episode') {
+            throw new ApiError(errors.E_WATCHABLE_TYPE_MISMATCH, { watchableUUID, expected: type, actual: 'episode' });
         }
 
         const key = crypto.randomUUID();
@@ -65,16 +65,18 @@ const router = new Hono()
     .post('/upload', authFullMiddleware((user) => user.role >= Role.Mod), async (c) => {
         const key = c.req.query('key');
         if (key == undefined) {
-            throw new HTTPException(400, { message: 'No key provided' });
+            throw new ApiError(errors.E_UPLOAD_KEY_MISSING);
         }
 
         if (presignedRequests.has(key) === false) {
-            throw new HTTPException(400, { message: 'No such key' });
+            throw new ApiError(errors.E_UPLOAD_KEY_INVALID);
         }
 
         const presignMetaData = presignedRequests.get(key)!;
 
-        const formData = await c.req.parseBody({ all: true });
+        const formData = await c.req.parseBody({ all: true }).catch(() => {
+            throw new ApiError(errors.E_VALIDATION_FAILED);
+        });
 
         const rawFiles = formData['file'];
         const fileEntries: File[] = rawFiles
@@ -86,7 +88,7 @@ const router = new Hono()
             : [];
 
         if (fileEntries.length === 0) {
-            throw new HTTPException(400, { message: 'No files received' });
+            throw new ApiError(errors.E_UPLOAD_FILES_MISSING);
         }
 
         const destDir = path.join(getConfig().imagePath, presignMetaData.seriesUUID, 'previewImages', presignMetaData.watchableUUID, presignMetaData.watchableEntityUUID);
@@ -109,15 +111,16 @@ const router = new Hono()
             }),
         );
 
+        if (saved.length === 0) throw new ApiError(errors.E_VALIDATION_FAILED);
         return c.json({ ok: true, saved });
     })
     .post('/deletePresignedURL', authFullMiddleware((user) => user.role >= Role.Mod), async (c) => {
-        const { key } = await c.req.json();
+        const { key } = z.object({ key: z.string().optional() }).parse(await readJson(c));
         if (key == undefined) {
-            throw new HTTPException(400, { message: 'No key provided' });
+            throw new ApiError(errors.E_UPLOAD_KEY_MISSING);
         }
         if (presignedRequests.has(key) === false) {
-            throw new HTTPException(400, { message: 'No such key' });
+            throw new ApiError(errors.E_UPLOAD_KEY_INVALID);
         }
         presignedRequests.delete(key);
         return c.json({

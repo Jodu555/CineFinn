@@ -1,3 +1,5 @@
+import { errors } from '@cinefinn/types/shared';
+import { ApiError } from '../apiErrors.js';
 import { Hono, type Context } from 'hono';
 import { authFullMiddleware, authMiddleware, type AuthedVars } from '../middleware/auth.js';
 import { episodesTable, moviesTable, seasonsTable, watchableEntitysTable, watchHistoryTable } from '../database.js';
@@ -7,6 +9,8 @@ import type { WatchHistory } from '@cinefinn/types/models/system';
 import type { timestamped } from '@cinefinn/types/shared';
 import { generateWatchHistoryID } from '../utils/IdGenerators.js';
 import translationV1WatchString from '../utils/translationV1WatchString.js';
+
+const watchTimeLimits = { minSeconds: 0, maxSeconds: 1_000_000 };
 
 type WatchHistoryWithDetails = WatchHistory & {
     runtime: number;
@@ -112,9 +116,7 @@ const router = new Hono()
 
         const episodes = await episodesTable.get({ season_UUID: seasonUUID });
         if (episodes.length == 0) {
-            return c.json({
-                message: 'No episodes found',
-            });
+            throw new ApiError(errors.E_NO_EPISODES_FOUND, { seasonUUID });
         }
 
         if (process.env.OLD_DB_WATCH_STRING_TRANSLATION! == 'true' || process.env.OLD_DB_WATCH_STRING_TRANSLATION! == '1') {
@@ -168,9 +170,7 @@ const router = new Hono()
 
         const movie = await moviesTable.getOne({ UUID: movieUUID });
         if (movie == undefined) {
-            return c.json({
-                message: 'Movie not found',
-            });
+            throw new ApiError(errors.E_MOVIE_NOT_FOUND, { movieUUID });
         }
 
         if (process.env.OLD_DB_WATCH_STRING_TRANSLATION! == 'true' || process.env.OLD_DB_WATCH_STRING_TRANSLATION! == '1') {
@@ -222,10 +222,8 @@ const router = new Hono()
              */
             const time = parseInt(c.req.param('time'));
 
-            if (isNaN(time) || time < 0 || time > 1000000) {
-                return c.json({
-                    message: 'Time must be a positive number between 0 and 1000000',
-                });
+            if (isNaN(time) || time < watchTimeLimits.minSeconds || time > watchTimeLimits.maxSeconds) {
+                throw new ApiError(errors.E_WATCH_TIME_INVALID, watchTimeLimits);
             }
             span.setAttribute('time', time);
 
@@ -242,9 +240,7 @@ const router = new Hono()
                 span.addEvent('watchableUUID.startsWith.WE-');
                 const watchableEntity = await watchableEntitysTable.getOne({ UUID: watchableUUID });
                 if (!watchableEntity) {
-                    return c.json({
-                        message: 'Watchable Entity not found',
-                    });
+                    throw new ApiError(errors.E_WATCHABLE_ENTITY_NOT_FOUND, { watchableEntityUUID: watchableUUID });
                 }
                 watchableUUID = watchableEntity.watchable_UUID;
             }
@@ -252,10 +248,7 @@ const router = new Hono()
 
             const watchable = await watchableUUIDToWatchable(watchableUUID);
             if (watchable == undefined) {
-                return c.json({
-                    message: 'Watchable does not match any known type',
-                    watchableUUID,
-                });
+                throw new ApiError(errors.E_WATCHABLE_NOT_FOUND, { watchableUUID });
             }
 
             const watchHistory = await watchHistoryTable.getOne({ account_UUID: user.UUID, series_UUID: watchable.serie_UUID, watchable_UUID: watchable.UUID, unique: true });

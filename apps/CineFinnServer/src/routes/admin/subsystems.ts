@@ -1,3 +1,4 @@
+import { readJson } from '../../apiErrors.js';
 import { Hono } from "hono";
 import { authFullMiddleware } from "../../middleware/auth.js";
 import { getSubSystems } from "../../sockets/subsystem.socket.js";
@@ -26,10 +27,9 @@ export const subsystemRouter = new Hono()
         return c.json(movingItems);
     })
     .post('/movingItems', authFullMiddleware((user) => user.role >= Role.Mod), async (c) => {
-        const body = await c.req.json();
-        const processMovingItemsBody = processMovingItemsSchema.parse(body);
+        const processMovingItemsBody = processMovingItemsSchema.parse(await readJson(c));
         for (const toProcessID of processMovingItemsBody.IDs) {
-            prepareProcessMovingItem(toProcessID);
+            await prepareProcessMovingItem(toProcessID);
         }
         return c.json(getMovingItems());
     })
@@ -47,8 +47,7 @@ export const subsystemRouter = new Hono()
     .patch('/movingItems', authFullMiddleware((user) => user.role >= Role.Admin), async (c) => {
         console.log('WE GOT HERE');
 
-        const body = await c.req.json();
-        const createMovingItemBody = createMovingItemSchema.parse(body);
+        const createMovingItemBody = createMovingItemSchema.parse(await readJson(c));
 
         const { to, seriesIDs } = createMovingItemBody;
 

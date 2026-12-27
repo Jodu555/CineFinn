@@ -9,6 +9,7 @@
 		"start": "node --import ./dist/src/instrumentation.js ./dist/src/index.js",
 		"start_old": "node dist/index.js",
 		"typecheck": "tsc --noEmit",
+		"test": "node --experimental-test-module-mocks --import tsx --test test/*.test.ts",
 		"start:script:import": "rm -f importer.log && time node ./dist/src/scripts/import.js | tee importer.log",
 		"start:script:fixMarkedEpisodes": "time node ./dist/src/scripts/fixMarkedWatchEpisodes.js"
 	},

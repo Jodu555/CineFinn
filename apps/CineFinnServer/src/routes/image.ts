@@ -1,9 +1,11 @@
+import { errors } from '@cinefinn/types/shared';
+import { ApiError } from '../apiErrors.js';
 import axios from "axios";
 import { Hono } from "hono";
 import { createStorage, prefixStorage } from "unstorage";
 import fsDriver from 'unstorage/drivers/fs';
 import { cacheRegistry } from "./admin/cache.js";
-import { buildCacheKey, parseParams, processImage } from "../utils/imageTransform.js";
+import { buildCacheKey, parseParams, processImage, TransformParameterError } from "../utils/imageTransform.js";
 
 interface ImageCacheData {
     url: string;
@@ -38,33 +40,29 @@ const CACHE_TIME_IN_MILLIS = 1000 * 60 * 60 * 24 * 7; // 7 days in milliseconds
 const router = new Hono()
     .get('/rewrite', async (c) => {
         const url = c.req.query('url');
-        if (url == undefined) {
-            return c.json({ status: 'error', message: 'No URL provided' }, 400);
+        if (!url) {
+            throw new ApiError(errors.E_IMAGE_URL_MISSING);
         }
-        if (await imageStorage.has(url)) {
-            const imageData = await imageStorage.get(url);
-            if (imageData == undefined) return; // This should never happen just for the typescript compiler
+        const imageData = await imageStorage.get(url);
+        if (imageData && Date.now() - imageData.lastFetched < CACHE_TIME_IN_MILLIS) {
 
-            if (Date.now() - imageData.lastFetched < CACHE_TIME_IN_MILLIS) {
+            const data = imageData.data instanceof Uint8Array
+                ? imageData.data
+                : new Uint8Array(Object.values(imageData.data));
 
-                const data = imageData.data instanceof Uint8Array
-                    ? imageData.data
-                    : new Uint8Array(Object.values(imageData.data));
-
-                return new Response(data as any, {
-                    headers: {
-                        'Content-Type': imageData.contentType,
-                        'Cache-Control': `public, immutable, max-age=${CACHE_TIME_IN_MILLIS / 1000}`,
-                        'CACHE-AGE': `${Date.now() - imageData.lastFetched}`,
-                    }
-                });
-            }
+            return new Response(data as any, {
+                headers: {
+                    'Content-Type': imageData.contentType,
+                    'Cache-Control': `public, immutable, max-age=${CACHE_TIME_IN_MILLIS / 1000}`,
+                    'CACHE-AGE': `${Date.now() - imageData.lastFetched}`,
+                }
+            });
         }
         const response = await axios.get<Uint8Array>(url, {
             responseType: 'arraybuffer',
-        });
-        if (response.status != 200) {
-            return c.json({ status: 'error', message: 'Could not fetch image' }, 400);
+        }).catch(() => null);
+        if (response?.status !== 200) {
+            throw new ApiError(errors.E_IMAGE_FETCH_FAILED);
         }
 
         const header = response.headers['content-type'];
@@ -89,8 +87,8 @@ const router = new Hono()
         let params;
         try {
             params = parseParams(query);
-        } catch (err: any) {
-            return c.json({ error: err.message }, 400);
+        } catch {
+            throw new ApiError(query.url ? errors.E_VALIDATION_FAILED : errors.E_IMAGE_URL_MISSING);
         }
 
         const cacheKey = buildCacheKey(params);
@@ -114,8 +112,12 @@ const router = new Hono()
         let result: { buffer: Buffer; contentType: string };
         try {
             result = await processImage(params);
-        } catch (err: any) {
-            return c.json({ error: err.message }, 422);
+        } catch (error) {
+            if (error instanceof TransformParameterError) {
+                const { parameter, expected } = error;
+                throw new ApiError(errors.E_IMAGE_TRANSFORM_FAILED, { parameter, expected });
+            }
+            throw new ApiError(errors.E_IMAGE_TRANSFORM_FAILED);
         }
 
         await imageTransformStorage.setItem(cacheKey, {

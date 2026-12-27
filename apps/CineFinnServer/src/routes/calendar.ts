@@ -1,3 +1,5 @@
+import { errors } from '@cinefinn/types/shared';
+import { ApiError } from '../apiErrors.js';
 import { Hono } from "hono";
 import { getCalendars } from "../sockets/scraper.socket.js";
 import { authMiddleware, mayAuthMiddleware } from "../middleware/auth.js";
@@ -40,9 +42,11 @@ async function getWatchableByAugmentedCalendarEpisode(episode: AugmentedCalendar
 const router = new Hono()
     .get('/', mayAuthMiddleware, async (c) => {
         const user = c.get('credentials')?.user;
-        const calendars = await getCalendars();
+        const calendars = await getCalendars().catch(() => {
+            throw new ApiError(errors.E_SCRAPER_REQUEST_FAILED);
+        });
         if (calendars === undefined) {
-            return c.json({ message: 'Scraper Socket not connected Calendar not available', code: 'E_SCRAPER_NOT_CONNECTED' }, 400);
+            throw new ApiError(errors.E_SCRAPER_NOT_CONNECTED);
         }
         const augmentedCalendar: Calendar<AugmentedCalendarEpisode> = {};
 

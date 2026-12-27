@@ -1,9 +1,10 @@
+import { errors } from '@cinefinn/types/shared';
+import { ApiError, readJson } from '../apiErrors.js';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { accountsTable, authTokensTable, database, emailsTable, } from '../database.js';
 import bcrypt from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
-import { HTTPException } from 'hono/http-exception';
 import z from 'zod';
 import type { Account, EmailDataType } from '@cinefinn/types/models/user';
 import { getConfig } from '../config.js';
@@ -15,6 +16,7 @@ import type { timestamped } from '@cinefinn/types';
 
 const USERNAME_LENGTH = [3, 20];
 const PASSWORD_LENGTH = [3, 50];
+const RESET_TOKEN_MAX_AGE_SECONDS = 24 * 60 * 60;
 
 const registerLoginSchema = z.object({
     username: z.string().min(USERNAME_LENGTH[0]).max(USERNAME_LENGTH[1]).trim().regex(/^[a-zA-Z0-9]+$/, {
@@ -188,9 +190,7 @@ export function _authFullMiddleware<T extends boolean>(
 
             if (token == undefined) {
                 if (failIfNotAuthenticated) {
-                    throw new HTTPException(401, {
-                        message: 'Missing auth-token in headers'
-                    });
+                    throw new ApiError(errors.E_AUTH_TOKEN_MISSING);
                 }
                 return;
             }
@@ -199,9 +199,7 @@ export function _authFullMiddleware<T extends boolean>(
 
             if (user == undefined) {
                 if (failIfNotAuthenticated) {
-                    throw new HTTPException(401, {
-                        message: 'Invalid auth-token'
-                    });
+                    throw new ApiError(errors.E_AUTH_TOKEN_INVALID);
                 }
                 return;
             }
@@ -211,9 +209,7 @@ export function _authFullMiddleware<T extends boolean>(
             touchActivityDetails(user);
 
             if (!cb(user)) {
-                throw new HTTPException(403, {
-                    message: 'Insufficent Permission'
-                });
+                throw new ApiError(errors.E_FORBIDDEN);
             }
 
             c.set('credentials', {
@@ -226,82 +222,6 @@ export function _authFullMiddleware<T extends boolean>(
         await next();
     });
 }
-
-// export const authFullMiddleware = (cb: (user: Account) => boolean) => createMiddleware<AuthedVars>(async (c, next) => {
-//     await withSpan('authFullMiddleware', async (span) => {
-//         const token = c.req.header('auth-token') || c.req.query('auth-token');
-//         if (token == undefined) {
-//             throw new HTTPException(401, {
-//                 message: 'Missing auth-token in headers'
-//             });
-//         }
-
-//         const user = await getUser(token);
-
-//         if (user == undefined) {
-//             throw new HTTPException(401, {
-//                 message: 'Invalid auth-token'
-//             });
-//         }
-//         span.setAttribute('user', JSON.stringify(user))
-
-//         touchActivityDetails(user);
-//         // await accountsTable.update({ UUID: user.UUID }, {
-//         //     activityDetails: {
-//         //         lastHandshake: new Date().toLocaleString('de'),
-//         //         lastLogin: user.activityDetails.lastLogin || new Date().toLocaleString('de'),
-//         //     }
-//         // });
-
-//         if (!cb(user)) {
-//             throw new HTTPException(403, {
-//                 message: 'Insufficent Permission'
-//             });
-//         }
-
-//         c.set('credentials', {
-//             token,
-//             user,
-//             socketID: c.req.header('socketID'),
-//         });
-//     })
-//     await next();
-// });
-
-// export const potentialAuthFullMiddleware = (cb: (user: Account) => boolean) => createMiddleware<PotentialAuthedVars>(async (c, next) => {
-//     await withSpan('potentialAuthFullMiddleware', async (span) => {
-//         const token = c.req.header('auth-token') || c.req.query('auth-token');
-//         if (token == undefined) {
-//             return;
-//         }
-
-//         const user = await getUser(token);
-
-//         if (user == undefined) {
-//             return;
-//         }
-//         span.setAttribute('user', JSON.stringify(user))
-
-//         touchActivityDetails(user);
-//         // await accountsTable.update({ UUID: user.UUID }, {
-//         //     activityDetails: {
-//         //         lastHandshake: new Date().toLocaleString('de'),
-//         //         lastLogin: user.activityDetails.lastLogin || new Date().toLocaleString('de'),
-//         //     }
-//         // });
-
-//         if (!cb(user)) {
-//             return;
-//         }
-
-//         c.set('credentials', {
-//             token,
-//             user,
-//             socketID: c.req.header('socketID'),
-//         });
-//     })
-//     await next();
-// });
 
 export const authFullMiddleware = (cb: (user: Account) => boolean): MiddlewareHandler<AuthVars<true>> => _authFullMiddleware(cb, true)
 
@@ -318,20 +238,10 @@ export const authRouter = new Hono()
             enabled: getConfig().registration.enabled,
         });
     }).post('/login', async (c) => {
-        const jsonBody = await c.req.json();
-        const registerData = loginSchema.parse(jsonBody);
-        const user = registerData;
+        const user = loginSchema.parse(await readJson(c));
         const result = await accountsTable.getOne({ username: user.username, unique: true });
-        if (result == undefined) {
-            const value = user.username ? 'username' : 'email';
-            throw new HTTPException(401, {
-                message: `Invalid ${value}!`
-            });
-        }
-        if (await bcrypt.compare(user.password, result.password!) == false) {
-            throw new HTTPException(401, {
-                message: 'Invalid password!'
-            });
+        if (result == undefined || !await bcrypt.compare(user.password, result.password!)) {
+            throw new ApiError(errors.E_INVALID_CREDENTIALS);
         }
 
         const authToken = randomUUID();
@@ -354,13 +264,10 @@ export const authRouter = new Hono()
 
     }).post('/register', async (c) => {
         if (getConfig().registration.enabled == false) {
-            throw new HTTPException(401, {
-                message: 'Registration is currently disabled, please contact the administrator to get access.',
-            });
+            throw new ApiError(errors.E_REGISTRATION_DISABLED);
         }
 
-        const jsonBody = await c.req.json();
-        const registerData = registerLoginSchema.parse(jsonBody);
+        const registerData = registerLoginSchema.parse(await readJson(c));
 
         const user = registerData;
 
@@ -368,19 +275,14 @@ export const authRouter = new Hono()
         delete user.token;
 
         if (registerToken != getConfig().registration.token) {
-            throw new HTTPException(401, {
-                message: 'Invalid Registration Token!'
-            });
+            throw new ApiError(errors.E_REGISTRATION_TOKEN_INVALID);
         }
         const search = { ...user }; //Spreading to disable the reference
 
         const result = await accountsTable.getOne({ username: search.username, unique: true });
-        console.log(search, result);
 
         if (result !== undefined) {
-            throw new HTTPException(400, {
-                message: 'The email or the username is already taken!'
-            });
+            throw new ApiError(errors.E_USERNAME_TAKEN);
         }
 
         user.password = await bcrypt.hash(user.password, 8);
@@ -425,8 +327,7 @@ export const authRouter = new Hono()
         console.log('Auth-Info:', c.get('credentials')?.user?.username)
         return c.json(c.get('credentials').user);
     }).post('/onboarding/stepOne', authMiddleware, async (c) => {
-        const jsonBody = await c.req.json();
-        const onboardingData = onboardingSchemaStepOne.parse(jsonBody);
+        const onboardingData = onboardingSchemaStepOne.parse(await readJson(c));
         const user = c.get('credentials').user;
         user.email = onboardingData.email;
         const emailVerifyCode = Math.floor(1000 + Math.random() * 99000).toString();
@@ -436,31 +337,23 @@ export const authRouter = new Hono()
             message: 'Successfully updated email',
         });
     }).post('/onboarding/stepTwo', authMiddleware, async (c) => {
-        const jsonBody = await c.req.json();
-        const onboardingData = onboardingSchemaStepTwo.parse(jsonBody);
+        const onboardingData = onboardingSchemaStepTwo.parse(await readJson(c));
         const user = c.get('credentials').user;
         if (user.email !== onboardingData.email) {
-            throw new HTTPException(400, {
-                message: 'Email does not match!',
-            });
+            throw new ApiError(errors.E_EMAIL_MISMATCH);
         }
         if (user.emailVerifyCode !== onboardingData.verificationCode) {
-            throw new HTTPException(400, {
-                message: 'Invalid verification code!',
-            });
+            throw new ApiError(errors.E_VERIFICATION_CODE_INVALID);
         }
         await accountsTable.update({ UUID: user.UUID }, { status: 'active', emailVerifyCode: '' });
         return c.json({
             message: 'Successfully updated verification code',
         });
     }).post('/forgotPassword', async (c) => {
-        const jsonBody = await c.req.json();
-        const forgotPasswordData = fotgotPasswordSchemaStage1.parse(jsonBody);
+        const forgotPasswordData = fotgotPasswordSchemaStage1.parse(await readJson(c));
         const user = await accountsTable.getOne({ email: forgotPasswordData.email, unique: true });
         if (user == undefined) {
-            throw new HTTPException(400, {
-                message: 'Invalid email!',
-            });
+            throw new ApiError(errors.E_EMAIL_INVALID);
         }
         const forgotPasswordToken = Math.floor(1000 + Math.random() * 999999).toString();
         await getEmailManager().sendEmail(user.UUID, 'PASSWORD_RESET', { forgotPasswordToken: forgotPasswordToken });
@@ -468,13 +361,10 @@ export const authRouter = new Hono()
             message: 'Successfully sent reset token',
         });
     }).put('/forgotPassword', async (c) => {
-        const jsonBody = await c.req.json();
-        const forgotPasswordData = fotgotPasswordSchemaStage2.parse(jsonBody);
+        const forgotPasswordData = fotgotPasswordSchemaStage2.parse(await readJson(c));
         const user = await accountsTable.getOne({ email: forgotPasswordData.email, unique: true });
         if (user == undefined) {
-            throw new HTTPException(400, {
-                message: 'Invalid email!',
-            });
+            throw new ApiError(errors.E_EMAIL_INVALID);
         }
 
         const emails = await emailsTable.get({
@@ -487,37 +377,27 @@ export const authRouter = new Hono()
 
 
         if (emails.length == 0 || emails[0].data == undefined || emails[0].data == null) {
-            throw new HTTPException(400, {
-                message: 'No reset token found, please request a new one!',
-            });
+            throw new ApiError(errors.E_RESET_TOKEN_NOT_FOUND);
         }
         const latestEmail = emails[0];
-        //Check if the email is older than 1 day
-        if (latestEmail.sent_at < Date.now() - 1000 * 60 * 60 * 24 * 1) {
-            throw new HTTPException(400, {
-                message: 'Reset Token is older than 1 day, please request a new one!',
-            });
+        if (latestEmail.sent_at < Date.now() - RESET_TOKEN_MAX_AGE_SECONDS * 1000) {
+            throw new ApiError(errors.E_RESET_TOKEN_EXPIRED, { maxAgeSeconds: RESET_TOKEN_MAX_AGE_SECONDS });
         }
 
         const emailData = latestEmail.data as any as EmailDataType<'PASSWORD_RESET'>;
 
         if (emailData.forgotPasswordToken !== forgotPasswordData.token) {
-            throw new HTTPException(400, {
-                message: 'Invalid reset token!',
-            });
+            throw new ApiError(errors.E_RESET_TOKEN_INVALID);
         }
 
         return c.json({
             message: 'Valid reset token',
         });
     }).patch('/forgotPassword', async (c) => {
-        const jsonBody = await c.req.json();
-        const forgotPasswordData = fotgotPasswordSchemaStage3.parse(jsonBody);
+        const forgotPasswordData = fotgotPasswordSchemaStage3.parse(await readJson(c));
         const user = await accountsTable.getOne({ email: forgotPasswordData.email, unique: true });
         if (user == undefined) {
-            throw new HTTPException(400, {
-                message: 'Invalid email!',
-            });
+            throw new ApiError(errors.E_EMAIL_INVALID);
         }
 
         const emails = await emailsTable.get({
@@ -529,24 +409,17 @@ export const authRouter = new Hono()
         emails.sort((a, b) => b.sent_at - a.sent_at);
 
         if (emails.length == 0 || emails[0].data == undefined || emails[0].data == null) {
-            throw new HTTPException(400, {
-                message: 'No reset token found, please request a new one!',
-            });
+            throw new ApiError(errors.E_RESET_TOKEN_NOT_FOUND);
         }
         const latestEmail = emails[0];
-        //Check if the email is older than 1 day
-        if (latestEmail.sent_at < Date.now() - 1000 * 60 * 60 * 24 * 1) {
-            throw new HTTPException(400, {
-                message: 'Reset Token is older than 1 day, please request a new one!',
-            });
+        if (latestEmail.sent_at < Date.now() - RESET_TOKEN_MAX_AGE_SECONDS * 1000) {
+            throw new ApiError(errors.E_RESET_TOKEN_EXPIRED, { maxAgeSeconds: RESET_TOKEN_MAX_AGE_SECONDS });
         }
 
         const emailData = latestEmail.data as any as EmailDataType<'PASSWORD_RESET'>;
 
         if (emailData.forgotPasswordToken !== forgotPasswordData.token) {
-            throw new HTTPException(400, {
-                message: 'Invalid reset token!',
-            });
+            throw new ApiError(errors.E_RESET_TOKEN_INVALID);
         }
         const newPassword = await bcrypt.hash(forgotPasswordData.newPassword, 8);
         await accountsTable.update({ UUID: user.UUID }, {

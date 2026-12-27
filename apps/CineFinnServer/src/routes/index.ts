@@ -1,8 +1,9 @@
+import { errors } from '@cinefinn/types/shared';
+import { ApiError, readJson } from '../apiErrors.js';
 import { type DetailedEpisode, type DetailedMovie, type DetailedSeason, type DetailedSeries, type DetailedSeriesOverview, type Episode, type FrontendSeries, type Movie, type Season, type Series, type WatchableEntity } from "@cinefinn/types/models/media";
 import { Role } from "@cinefinn/types/models/user";
 import type { timestamped } from "@cinefinn/types/shared";
 import type { CheckForUpdatesOutput } from "@cinefinn/types/socket";
-import { tryCatch } from "@cinefinn/utilities/tryCatch";
 import fs from "fs";
 import { Hono } from "hono";
 import path from "path";
@@ -311,7 +312,7 @@ const newCoverSchema = z.object({
     imageUrl: z.url(),
 });
 
-const checkForUpdatesDeduplication: Map<String, Promise<CheckForUpdatesOutput>> = new Map();
+const checkForUpdatesDeduplication = new Map<string, Promise<CheckForUpdatesOutput>>();
 
 const router = new Hono()
     .get('/', authMiddleware, cachingMiddleware(undetailedIndexStorage, (c) => 'undetailedIndex'), async (c) => {
@@ -324,9 +325,7 @@ const router = new Hono()
     .get('/:S-UUID/watch', async (c) => {
         const detailedSeries = await getCachedDetailedSeries(c.req.param('S-UUID'));
         if (detailedSeries == undefined) {
-            return c.json({
-                error: 'Serie not found',
-            }, 404);
+            throw new ApiError(errors.E_SERIES_NOT_FOUND, { seriesUUID: c.req.param('S-UUID') });
         }
 
         const requestedSeasonUUIDs = getRequestedSeasonUUIDs(
@@ -340,18 +339,17 @@ const router = new Hono()
         const detailedSeries = await getCachedDetailedSeries(c.req.param('S-UUID'));
         const season = detailedSeries?.seasons.find((season) => season.UUID === c.req.param('seasonUUID'));
         if (season == undefined) {
-            return c.json({
-                error: 'Season not found',
-            }, 404);
+            throw new ApiError(errors.E_SEASON_NOT_FOUND, {
+                seriesUUID: c.req.param('S-UUID'),
+                seasonUUID: c.req.param('seasonUUID'),
+            });
         }
         return c.json(season);
     })
     .get('/:S-UUID', async (c) => {
         const detailedSeries = await getCachedDetailedSeries(c.req.param('S-UUID'));
         if (detailedSeries == undefined) {
-            return c.json({
-                error: 'Serie not found',
-            }, 404);
+            throw new ApiError(errors.E_SERIES_NOT_FOUND, { seriesUUID: c.req.param('S-UUID') });
         }
 
         return c.json(detailedSeries);
@@ -359,22 +357,22 @@ const router = new Hono()
     .get('/:S-UUID/checkForUpdates', authMiddleware, cachingMiddleware(seriesUpdateStorage, (c) => `checkForUpdates-${c.req.param('S-UUID')}`), async (c) => {
         const serieUUID = c.req.param('S-UUID');
         if (serieUUID == undefined) {
-            return c.json({ error: 'No UUID provided' }, 400);
+            throw new ApiError(errors.E_VALIDATION_FAILED);
         }
 
-        const ingoranceItem = await ignoranceTable.getOne({ serie_UUID: serieUUID });
-        if (ingoranceItem != undefined) {
-            return c.json({ error: 'Serie is ignored cause of ignorance list', serieUUID, ingoranceItem }, 400);
+        const ignoranceItem = await ignoranceTable.getOne({ serie_UUID: serieUUID });
+        if (ignoranceItem != undefined) {
+            throw new ApiError(errors.E_SERIES_IGNORED, { seriesUUID: serieUUID, lang: ignoranceItem.lang ?? null });
         }
 
         const scraperSocket = await getScraperSocket();
         if (scraperSocket == null) {
-            return c.json({ error: 'Scraper Socket not found' }, 500);
+            throw new ApiError(errors.E_SCRAPER_NOT_CONNECTED, { seriesUUID: serieUUID });
         }
 
-        let awaitPromise: Promise<CheckForUpdatesOutput>;
-        if (!checkForUpdatesDeduplication.has(serieUUID)) {
-            const awaitPromise = new Promise<CheckForUpdatesOutput>((resolve, reject) => {
+        let pending = checkForUpdatesDeduplication.get(serieUUID);
+        if (!pending) {
+            pending = new Promise<CheckForUpdatesOutput>((resolve, reject) => {
                 scraperSocket.timeout(1000 * 60 * 10).emit('checkSerieForUpdates', serieUUID, (err, output) => {
                     if (err) {
                         reject(err);
@@ -386,19 +384,14 @@ const router = new Hono()
                     }
                     resolve(output);
                 });
-            });
-            checkForUpdatesDeduplication.set(serieUUID, awaitPromise);
-        } else {
-            awaitPromise = checkForUpdatesDeduplication.get(serieUUID)!;
+            }).finally(() => checkForUpdatesDeduplication.delete(serieUUID));
+            checkForUpdatesDeduplication.set(serieUUID, pending);
         }
 
-
-        const { data: output, error } = await tryCatch(() => awaitPromise);
-
-        if (error) {
+        const output = await pending.catch(error => {
             console.log('Error checking for updates', error);
-            return c.json({ error: error.message }, 500);
-        }
+            throw new ApiError(errors.E_SCRAPER_REQUEST_FAILED, { seriesUUID: serieUUID });
+        });
 
         const finalOutput = Object.keys(output).reduce((prev: { outPath: string; file: string; parsed: ParsedInformation; }[], curr) => {
             const newArr = output[curr as keyof typeof output].map(x => {
@@ -432,9 +425,7 @@ const router = new Hono()
 
         const series = await seriesTable.getOne({ UUID: seriesUUID });
         if (series == undefined) {
-            return c.json({
-                message: 'Series not found',
-            }, 404);
+            throw new ApiError(errors.E_SERIES_NOT_FOUND, { seriesUUID });
         }
         const seriesList = await seriesTable.get();
         const relatedCategorieSeries = seriesList.filter(s => s.UUID !== seriesUUID && s.tags.includes(series.tags[0])).map(x => x.UUID);
@@ -448,12 +439,9 @@ const router = new Hono()
         const seriesUUID = c.req.param('S-UUID');
         const series = await seriesTable.getOne({ UUID: seriesUUID });
         if (series == undefined) {
-            return c.json({
-                message: 'Series not found',
-            }, 404);
+            throw new ApiError(errors.E_SERIES_NOT_FOUND, { seriesUUID });
         }
-        const body = await c.req.json();
-        const editSeriesData = editSeriesSchema.parse(body);
+        const editSeriesData = editSeriesSchema.parse(await readJson(c));
 
         const updatable = {} as any;
 
@@ -486,8 +474,7 @@ const router = new Hono()
     })
     .post('/', authFullMiddleware((user) => user.role >= Role.Admin), async (c) => {
         const user = c.get('credentials').user;
-        const body = await c.req.json();
-        const newSeriesData = newSeriesSchema.parse(body);
+        const newSeriesData = newSeriesSchema.parse(await readJson(c));
 
         if (newSeriesData.infos !== undefined) {
             (newSeriesData.infos as any).disabled = true;
@@ -515,14 +502,13 @@ const router = new Hono()
         const seriesUUID = c.req.param('S-UUID');
         const series = await seriesTable.getOne({ UUID: seriesUUID });
         if (series == undefined) {
-            return c.json({
-                message: 'Series not found',
-            }, 404);
+            throw new ApiError(errors.E_SERIES_NOT_FOUND, { seriesUUID });
         }
-        const body = await c.req.json();
-        const newCoverData = newCoverSchema.parse(body);
+        const newCoverData = newCoverSchema.parse(await readJson(c));
 
-        const file = await downloadImage(newCoverData.imageUrl);
+        const file = await downloadImage(newCoverData.imageUrl).catch(() => {
+            throw new ApiError(errors.E_IMAGE_FETCH_FAILED, { seriesUUID });
+        });
 
         const imagePath = path.join(getConfig().imagePath, seriesUUID, 'cover.jpg');
         fs.mkdirSync(path.dirname(imagePath), { recursive: true });
@@ -556,6 +542,7 @@ async function invalidate() {
 
 async function downloadImage(url: string) {
     const response = await fetch(url);
+    if (!response.ok) throw new ApiError(errors.E_IMAGE_FETCH_FAILED);
     const blob = await response.blob();
     const file = new File([blob], 'cover.jpg', { type: 'image/jpeg' });
     return file;

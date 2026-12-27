@@ -1,3 +1,5 @@
+import { errorDefinitions, errors, type ApiErrorCode } from '@cinefinn/types/shared';
+import { ApiError } from '../apiErrors.js';
 import type { CallJobResponse, JobType } from '@cinefinn/types/models/system';
 import { Role } from '@cinefinn/types/models/user';
 import { Hono, type Context } from 'hono';
@@ -48,21 +50,19 @@ async function checkIfRunning(type: string) {
 }
 
 
+function jobError(code: ApiErrorCode): CallJobResponse {
+    return { error: true, code, message: errorDefinitions[code].message };
+}
+
 export async function callJob(type: JobType, blocking = false): Promise<CallJobResponse> {
 
     const jobRegister = jobRegistry[type];
     if (jobRegister == undefined) {
-        return {
-            error: true,
-            message: 'Job not found in jobRegistry',
-        };
+        return jobError(errors.E_JOB_NOT_FOUND);
     }
 
     if (await checkIfRunning(type)) {
-        return {
-            error: true,
-            message: 'Job is already running!',
-        };
+        return jobError(errors.E_JOB_ALREADY_RUNNING);
     }
     const jobUUID = generateJobID();
     await jobsTable.create({
@@ -78,10 +78,7 @@ export async function callJob(type: JobType, blocking = false): Promise<CallJobR
     const dbJob = await jobsTable.getOne({ UUID: jobUUID });
     if (dbJob == undefined) {
         //WHAT: This should never happen
-        return {
-            error: true,
-            message: 'Job not found',
-        };
+        return jobError(errors.E_JOB_FAILED);
     }
     const job = Job.fromDB(dbJob);
 
@@ -97,10 +94,7 @@ export async function callJob(type: JobType, blocking = false): Promise<CallJobR
 
         if (error) {
             await onJobError(error);
-            return {
-                error: true,
-                message: error.message,
-            };
+            return jobError(errors.E_JOB_FAILED);
         }
 
         return {
@@ -125,7 +119,10 @@ export async function callJob(type: JobType, blocking = false): Promise<CallJobR
 async function handleJobHonoContext(type: JobType, c: Context<AuthedVars>) {
     const jobCallResponse = await callJob(type);
     if (jobCallResponse.error) {
-        return c.json(jobCallResponse.message, 400);
+        if (jobCallResponse.code === errors.E_JOB_ALREADY_RUNNING || jobCallResponse.code === errors.E_JOB_FAILED) {
+            throw new ApiError(jobCallResponse.code, { jobType: type });
+        }
+        throw new ApiError(jobCallResponse.code);
     } else {
         return c.json(jobCallResponse);
     }
@@ -142,9 +139,7 @@ const router = new Hono()
         const jobUUID = c.req.param('UUID');
         const job = await jobsTable.getOne({ UUID: jobUUID });
         if (job == undefined) {
-            return c.json({
-                message: 'Job not found',
-            });
+            throw new ApiError(errors.E_JOB_NOT_FOUND, { jobUUID });
         }
         await jobsTable.delete({ UUID: jobUUID });
         return c.json({

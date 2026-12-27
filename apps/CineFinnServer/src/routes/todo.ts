@@ -1,3 +1,5 @@
+import { readJson } from '../apiErrors.js';
+import z from 'zod';
 import { Hono } from "hono";
 import { authFullMiddleware, authMiddleware } from "../middleware/auth.js";
 import type { RefRef, ScrapeInfo, TodoItem, TodoReferences } from "@cinefinn/types/shared";
@@ -65,6 +67,18 @@ const todoScrapeJobs = [] as {
     func: (() => Promise<ScrapeInfo<keyof RefRef>>);
 }[];
 
+const todoListSchema = z.array(z.looseObject({
+    ID: z.string().min(1),
+    sortOrder: z.number(),
+    name: z.string(),
+    creator: z.string().optional(),
+    categorie: z.enum(['Aniworld', 'STO', 'KDrama']),
+    refs: z.object({
+        aniworld: z.string().default(''),
+        sto: z.string().default(''),
+    }).catchall(z.string()),
+}));
+
 const router = new Hono()
     .get('/', authMiddleware, async (c) => {
         const todos = await todosTable.get();
@@ -84,7 +98,10 @@ const router = new Hono()
     .post('/', authFullMiddleware((user) => user.role >= Role.Mod), async (c) => {
         const TIMING = false;
 
-        const todos = await c.req.json() as TodoItem[];
+        const todos: TodoItem[] = todoListSchema.parse(await readJson(c)).map(todo => ({
+            ...todo,
+            creator: todo.creator ?? c.var.credentials.user.UUID,
+        }));
 
         const touchedIDs = new Set<string>();
 
@@ -92,10 +109,6 @@ const router = new Hono()
 
         for (const todo of todos) {
             touchedIDs.add(todo.ID);
-
-            if (todo.creator == undefined) {
-                todo.creator = c.var.credentials.user.UUID;
-            }
 
             TIMING && console.time('Cheking todo');
             let dbTodo = dbTodos.find(t => t.ID === todo.ID);

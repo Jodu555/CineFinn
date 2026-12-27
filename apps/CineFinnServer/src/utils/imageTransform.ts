@@ -178,11 +178,18 @@ async function fetchImage(url: string): Promise<Buffer> {
     return Buffer.from(ab);
 }
 
+/** Only these explicit validation hints are safe to return to the caller. */
+export class TransformParameterError extends Error {
+    constructor(readonly parameter: keyof TransformParams, readonly expected: string) {
+        super(`${parameter} must be ${expected}`);
+    }
+}
+
 /** Parse a CSS-shorthand-style number list from a comma-separated string. Eg. "1,2,3,4" */
-function nums(s: string): number[] {
+function nums(parameter: keyof TransformParams, s: string): number[] {
     return s.split(",").map((v) => {
         const n = Number(v.trim());
-        if (!Number.isFinite(n)) throw new Error(`Invalid number in "${s}"`);
+        if (!Number.isFinite(n)) throw new TransformParameterError(parameter, "a comma-separated list of numbers");
         return n;
     });
 }
@@ -205,7 +212,7 @@ export async function processImage(
     // Explicit rotation
     if (params.rotate && params.rotate !== "auto") {
         const deg = Number(params.rotate);
-        if (!Number.isFinite(deg)) throw new Error("rotate must be a number or 'auto'");
+        if (!Number.isFinite(deg)) throw new TransformParameterError("rotate", "a number or 'auto'");
         const bgColor = params.bg ? `#${params.bg}` : "#000000";
         pipeline = pipeline.rotate(deg, { background: bgColor });
     }
@@ -220,7 +227,7 @@ export async function processImage(
             pipeline = pipeline.trim();
         } else {
             const threshold = Number(params.trim);
-            if (!Number.isFinite(threshold)) throw new Error("trim must be true or a number 1-99");
+            if (!Number.isFinite(threshold)) throw new TransformParameterError("trim", "true or a number from 1 to 99");
             pipeline = pipeline.trim({ threshold });
         }
     }
@@ -240,8 +247,8 @@ export async function processImage(
 
     // Crop / Extract
     if (params.crop) {
-        const parts = nums(params.crop);
-        if (parts.length !== 4) throw new Error("crop must be left,top,width,height for width and height, -1 will be replaces with the image width and height");
+        const parts = nums("crop", params.crop);
+        if (parts.length !== 4) throw new TransformParameterError("crop", "left,top,width,height (use -1 for full width or height)");
         let [left, top, width, height] = parts;
         if (width === -1) {
             width = (await pipeline.metadata()).width;
@@ -254,9 +261,9 @@ export async function processImage(
 
     // Extend / Padding
     if (params.extend) {
-        const parts = nums(params.extend);
+        const parts = nums("extend", params.extend);
         if (parts.length !== 4 && parts.length !== 1)
-            throw new Error("extend must be top,right,bottom,left or a single value");
+            throw new TransformParameterError("extend", "top,right,bottom,left or a single value");
         const [top, right, bottom, left] =
             parts.length === 1 ? [parts[0], parts[0], parts[0], parts[0]] : parts;
         const bgColor = params.bg ? `#${params.bg}` : "#ffffff";
@@ -304,14 +311,14 @@ export async function processImage(
     if (params.linear) {
         const [a, b] = params.linear.split(":").map(Number);
         if (!Number.isFinite(a) || !Number.isFinite(b))
-            throw new Error("linear must be a:b e.g. linear=1.2:0");
+            throw new TransformParameterError("linear", "a:b, e.g. 1.2:0");
         pipeline = pipeline.linear(a, b);
     }
 
     // Recomb matrix
     if (params.recomb) {
-        const flat = nums(params.recomb);
-        if (flat.length !== 9) throw new Error("recomb must have exactly 9 comma-separated values");
+        const flat = nums("recomb", params.recomb);
+        if (flat.length !== 9) throw new TransformParameterError("recomb", "exactly 9 comma-separated values");
         const matrix: [number, number, number][] = [
             [flat[0], flat[1], flat[2]],
             [flat[3], flat[4], flat[5]],
@@ -327,7 +334,7 @@ export async function processImage(
         } else {
             const [lower, upper] = params.normalize.split(":").map(Number);
             if (!Number.isFinite(lower) || !Number.isFinite(upper))
-                throw new Error("normalize must be true or lower:upper e.g. normalize=1:99");
+                throw new TransformParameterError("normalize", "true or lower:upper, e.g. 1:99");
             pipeline = pipeline.normalize({ lower, upper });
         }
     }
@@ -341,7 +348,7 @@ export async function processImage(
     if (params.clahe) {
         const [width, height, maxSlope] = params.clahe.split(":").map(Number);
         if (!Number.isFinite(width) || !Number.isFinite(height))
-            throw new Error("clahe must be width:height[:maxSlope]");
+            throw new TransformParameterError("clahe", "width:height[:maxSlope]");
         pipeline = pipeline.clahe({ width, height, maxSlope: maxSlope ?? 3 });
     }
 
@@ -352,7 +359,7 @@ export async function processImage(
         } else {
             const sigma = Number(params.blur);
             if (!Number.isFinite(sigma) || sigma < 0.3 || sigma > 1000)
-                throw new Error("blur must be true or a sigma value between 0.3 and 1000");
+                throw new TransformParameterError("blur", "true or a sigma value between 0.3 and 1000");
             pipeline = pipeline.blur(sigma);
         }
     }
@@ -363,7 +370,7 @@ export async function processImage(
             pipeline = pipeline.sharpen();
         } else {
             const [sigma, flat, jagged] = params.sharpen.split(":").map(Number);
-            if (!Number.isFinite(sigma)) throw new Error("sharpen must be true or sigma[:flat:jagged]");
+            if (!Number.isFinite(sigma)) throw new TransformParameterError("sharpen", "true or sigma[:flat:jagged]");
             pipeline = pipeline.sharpen({ sigma, m1: flat, m2: jagged });
         }
     }
@@ -371,7 +378,7 @@ export async function processImage(
     // Median
     if (params.median !== undefined) {
         if (params.median < 3 || params.median % 2 === 0)
-            throw new Error("median must be an odd integer ≥ 3");
+            throw new TransformParameterError("median", "an odd integer ≥ 3");
         pipeline = pipeline.median(params.median);
     }
 

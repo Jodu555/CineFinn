@@ -1,12 +1,16 @@
+import { errors } from '@cinefinn/types/shared';
+import { ApiError } from '../apiErrors.js';
 import { Hono } from "hono";
 import { getReleases } from "../sockets/scraper.socket.js";
 import { getFrontEndSeries } from "./index.js";
 
 const router = new Hono()
     .get('/', async (c) => {
-        const releasesMap = await getReleases();
+        const releasesMap = await getReleases().catch(() => {
+            throw new ApiError(errors.E_SCRAPER_REQUEST_FAILED);
+        });
         if (releasesMap == undefined) {
-            return c.json({ message: 'Scraper Socket not connected Calendar not available' }, 400);
+            throw new ApiError(errors.E_SCRAPER_NOT_CONNECTED);
         }
 
         type newReleaseEntry = {
