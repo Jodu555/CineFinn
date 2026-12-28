@@ -32,8 +32,8 @@
 		}
 	},
 	"scripts": {
-		"dev": "tsc --watch",
-		"build": "tsc",
+		"dev": "tsc -p tsconfig.build.json --watch",
+		"build": "tsc -p tsconfig.build.json",
 		"test": "node --experimental-test-module-mocks --test test/*.test.ts",
 		"typecheck": "tsc --noEmit"
 	},

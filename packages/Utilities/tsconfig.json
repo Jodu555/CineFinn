@@ -5,10 +5,9 @@
 		"strict": true,
 		"verbatimModuleSyntax": true,
 		"skipLibCheck": true,
-		"declaration": true,
 		"types": ["node"],
-		"rootDir": "./src",
-		"outDir": "./dist"
+		"noEmit": true,
+		"allowImportingTsExtensions": true
 	},
-	"include": ["./src/**/*"]
+	"include": ["./src/**/*", "./test/**/*"]
 }

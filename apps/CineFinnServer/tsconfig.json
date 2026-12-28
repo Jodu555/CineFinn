@@ -8,7 +8,7 @@
 		"types": ["node"],
 		"jsx": "react-jsx",
 		"jsxImportSource": "hono/jsx",
-		"outDir": "./dist"
+		"noEmit": true
 	},
-	"include": ["./src/**/*"]
+	"include": ["./src/**/*", "./test/**/*"]
 }

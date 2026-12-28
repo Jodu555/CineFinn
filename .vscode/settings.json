@@ -1,3 +1,4 @@
 {
-	"nuxtr.monorepoMode.DirectoryName": "./apps/CineFinnClientNuxt"
+	"nuxtr.monorepoMode.DirectoryName": "./apps/CineFinnClientNuxt",
+	"js/ts.tsdk.path": "node_modules/typescript/lib"
 }

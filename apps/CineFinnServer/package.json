@@ -5,7 +5,7 @@
 	"scripts": {
 		"dev": "nodemon --watch src --exec \"tsx --import ./src/instrumentation.ts src/index.ts\"",
 		"dev_old": "tsx watch --import ./src/instrumentation.ts src/index.ts",
-		"build": "tsc",
+		"build": "tsc -p tsconfig.build.json",
 		"start": "node --import ./dist/src/instrumentation.js ./dist/src/index.js",
 		"start_old": "node dist/index.js",
 		"typecheck": "tsc --noEmit",

@@ -10,6 +10,8 @@ dlListAniworld.json
 dlListOther.json
 zorolist.json
 apps/CineFinnScraper/*.json
+!apps/CineFinnScraper/tsconfig.json
+!apps/CineFinnScraper/tsconfig.build.json
 config.json
 *.mp4
 __nogit.ts

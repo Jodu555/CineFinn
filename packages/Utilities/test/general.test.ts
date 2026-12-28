@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { afterEach, beforeEach, mock, test } from 'node:test';
+import { test } from 'node:test';
 import { bytesToUnit, formatBytes } from '../src/bytes.ts';
 
 test('Bytes works with iec false', () => {
