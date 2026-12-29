@@ -88,17 +88,19 @@ test('Bytes handles defaults, fractional values, zero and the largest units', ()
 })
 
 test('msToReadable formats durations with days, hours, minutes, seconds and milliseconds', () => {
-    assert.equal(msToReadable(100), '1ms')
-    assert.equal(msToReadable(500), '5ms')
+    assert.equal(msToReadable(1), '1ms')
+    assert.equal(msToReadable(10), '10ms')
+    assert.equal(msToReadable(100), '100ms')
+    assert.equal(msToReadable(500), '500ms')
     assert.equal(msToReadable(1000), '1s')
-    assert.equal(msToReadable(1234), '1s.2ms')
-    assert.equal(msToReadable(1500), '1s.5ms')
-    assert.equal(msToReadable(65432), '1m 5s.4ms')
+    assert.equal(msToReadable(1234), '1s.234ms')
+    assert.equal(msToReadable(1500), '1s.500ms')
+    assert.equal(msToReadable(65432), '1m 5s.432ms')
     assert.equal(msToReadable(60000), '1m')
     assert.equal(msToReadable(3600000), '1h')
     assert.equal(msToReadable(86400000), '1d')
-    assert.equal(msToReadable(183845600), '2d 3h 4m 5s.6ms')
-    assert.equal(msToReadable(90061001), '1d 1h 1m 1s')
+    assert.equal(msToReadable(183845600), '2d 3h 4m 5s.600ms')
+    assert.equal(msToReadable(90061001), '1d 1h 1m 1s.1ms')
 })
 
 test('msToReadable handles zero and optional seconds and milliseconds', () => {
@@ -108,7 +110,7 @@ test('msToReadable handles zero and optional seconds and milliseconds', () => {
     assert.equal(msToReadable(0, { millis: true, seconds: false }), '0ms')
     assert.equal(msToReadable(65432, { millis: false, seconds: true }), '1m 5s')
     assert.equal(msToReadable(65432, { millis: false, seconds: false }), '1m')
-    assert.equal(msToReadable(1234, { millis: true, seconds: false }), '2ms')
+    assert.equal(msToReadable(1234, { millis: true, seconds: false }), '234ms')
 })
 
 test('timeAgo formats relative times across all units and locales', () => {

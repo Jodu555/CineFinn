@@ -332,7 +332,7 @@
 														<div class="d-flex align-items-center gap-3 mb-2 small text-muted">
 															<span>
 																<font-awesome-icon :icon="['far', 'clock']" class="me-1" />
-																{{ msToReadable(averageWatchableEntitysRuntime(movie.watchableEntitys)) }}
+																{{ msToReadable(averageWatchableEntitysRuntime(movie.watchableEntitys), { millis: false, seconds: true }) }}
 															</span>
 															<span>•</span>
 															<span>

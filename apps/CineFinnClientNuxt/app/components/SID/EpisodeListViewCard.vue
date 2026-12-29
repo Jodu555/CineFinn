@@ -36,7 +36,7 @@
 								<p class="text-muted small mb-0">
 									<font-awesome-icon :icon="['far', 'clock']" class="me-1" />
 									<!-- 20min -->
-									{{ msToReadable(averageWatchableEntitysRuntime(episode.watchableEntitys)) }}
+									{{ msToReadable(averageWatchableEntitysRuntime(episode.watchableEntitys), { millis: false, seconds: true }) }}
 								</p>
 							</div>
 							<p class="text-muted small mb-0">

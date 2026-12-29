@@ -102,19 +102,19 @@
 				<font-awesome-icon :icon="['fas', 'arrow-rotate-left']" /> Retry
 			</button>
 		</div>
-		<div v-else-if="!releaseCount" class="empty-state text-center py-5" :class="{ 'd-lg-none': !listView && !monthEvents.length }" role="status">
+		<div v-else-if="!showSchedule" class="empty-state text-center py-5" role="status">
 			<font-awesome-icon :icon="['far', 'calendar']" size="2x" />
-			<p class="my-3">{{ monthEvents.length ? 'No releases match your filters.' : `No releases scheduled for ${currentMonthLabel}.` }}</p>
-			<button v-if="monthEvents.length" type="button" class="control mx-auto" @click="resetFilters">
+			<p class="my-3">{{ hasReleases ? 'No releases match your filters.' : `No releases scheduled for ${currentMonthLabel}.` }}</p>
+			<button v-if="hasReleases" type="button" class="control mx-auto" @click="resetFilters">
 				<font-awesome-icon :icon="['fas', 'arrow-rotate-left']" /> Reset filters
 			</button>
 			<button v-else type="button" class="control mx-auto" @click="goToToday">Back to today</button>
 		</div>
 
-		<div v-if="status === 'success' && (releaseCount || (!listView && !monthEvents.length))" class="schedule" :class="{ 'month-view': !listView, compact: isCompact }">
+		<div v-else class="schedule" :class="{ 'month-view': !listView, compact: isCompact }">
 			<div v-for="name in weekDays" :key="name" class="weekday" aria-hidden="true">{{ name }}</div>
 			<section
-				v-for="day in days"
+				v-for="day in visibleDays"
 				:key="day.label"
 				class="day"
 				:class="{ outside: !day.inMonth, today: day.isToday, empty: !day.events.length }"
@@ -247,10 +247,11 @@ const playlistsBySeries = computed(() => {
 // Group releases by UTC day during hydration, then use the viewer's local time.
 const mounted = useMounted();
 const now = useState('calendar-now', () => Date.now());
-const today = computed(() => {
-	const date = new Date(now.value);
+function calendarDate(timestamp: number) {
+	const date = new Date(timestamp);
 	return mounted.value ? date : new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
-});
+}
+const today = computed(() => calendarDate(now.value));
 const currentDate = ref(today.value);
 const currentMonthLabel = computed(() => currentDate.value.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }));
 const isCompact = ref(false);
@@ -322,15 +323,16 @@ useIntervalFn(() => {
 	now.value = Date.now();
 }, 60_000);
 
-const monthReleases = computed(() => {
-	const year = currentDate.value.getFullYear();
-	const month = currentDate.value.getMonth();
-	const startOfMonth = (index: number) => (mounted.value ? new Date(year, index, 1).getTime() : Date.UTC(year, index, 1));
-	const start = startOfMonth(month);
-	const end = startOfMonth(month + 1);
-	return calendar.value.events
-		.filter((event) => event.release_date >= start && event.release_date < end)
-		.sort((a, b) => a.release_date - b.release_date);
+const releasesByDate = computed(() => {
+	const byDate = new Map<string, CalendarEvent[]>();
+	for (const event of calendar.value.events) {
+		const key = calendarDate(event.release_date).toDateString();
+		const releases = byDate.get(key);
+		if (releases) releases.push(event);
+		else byDate.set(key, [event]);
+	}
+	for (const releases of byDate.values()) releases.sort((a, b) => a.release_date - b.release_date);
+	return byDate;
 });
 
 function seriesCover(series?: FrontendSeries) {
@@ -338,18 +340,16 @@ function seriesCover(series?: FrontendSeries) {
 	return authStore.loggedIn ? decideSeriesImage(series) : `${apiURL}/images/${series.UUID}/cover.jpg`;
 }
 
-const monthEvents = computed(() =>
-	monthReleases.value.map((event) => {
+function dayEvents(releases: CalendarEvent[]) {
+	const events = releases.map((event) => {
 		const series = seriesById.value.get(event.serie_UUID);
 		const memberships = playlistsBySeries.value.get(event.serie_UUID) ?? [];
-		const date = new Date(event.release_date);
 		const movie = event.season_IDX === 0;
 		// The API omits watchable IDs for guests, so use the scheduled time for them.
 		const scheduledTimePassed = event.release_date <= now.value;
 		const released = Boolean(event.watchable_UUID) || (!authStore.loggedIn && scheduledTimePassed);
 		return {
 			...event,
-			day: mounted.value ? date.getDate() : date.getUTCDate(),
 			title: series?.title ?? 'Unknown series',
 			image: seriesCover(series),
 			label: movie ? `Movie ${event.episode_IDX}` : `Season ${event.season_IDX}, Episode ${event.episode_IDX}`,
@@ -364,19 +364,16 @@ const monthEvents = computed(() =>
 				query: movie ? { movie: event.watchable_UUID } : { episode: event.watchable_UUID },
 			},
 		};
-	}),
-);
+	});
 
-const filteredEvents = computed(() =>
-	monthEvents.value.filter((event) => {
+	return events.filter((event) => {
 		if (filterWatched.value && !event.watched) return false;
 		if (!allLanguagesSelected.value && !event.languages.some((lang) => selectedLanguages.value.includes(lang))) return false;
 		if (allPlaylistsSelected.value) return true;
 		if (!event.memberships.length) return includeUnlisted.value;
 		return event.memberships.some((playlist) => selectedPlaylists.value.includes(playlist.UUID));
-	}),
-);
-const releaseCount = computed(() => filteredEvents.value.length);
+	});
+}
 
 const dayFormatter = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 const days = computed(() => {
@@ -388,15 +385,24 @@ const days = computed(() => {
 	return Array.from({ length }, (_, index) => {
 		const date = new Date(year, month, index - offset + 1);
 		const inMonth = date.getMonth() === month;
+		const releases = releasesByDate.value.get(date.toDateString()) ?? [];
 		return {
 			date,
 			inMonth,
 			isToday: inMonth && date.toDateString() === today.value.toDateString(),
 			label: dayFormatter.format(date),
-			events: inMonth ? filteredEvents.value.filter((event) => event.day === date.getDate()) : [],
+			hasReleases: releases.length > 0,
+			events: dayEvents(releases),
 		};
 	});
 });
+
+// Only the grid includes the neighboring dates that complete its first and last weeks.
+const monthDays = computed(() => days.value.filter((day) => day.inMonth));
+const visibleDays = computed(() => (showMonthGrid.value ? days.value : monthDays.value));
+const releaseCount = computed(() => monthDays.value.reduce((count, day) => count + day.events.length, 0));
+const hasReleases = computed(() => visibleDays.value.some((day) => day.hasReleases));
+const showSchedule = computed(() => (showMonthGrid.value && !hasReleases.value) || visibleDays.value.some((day) => day.events.length));
 
 type CalendarDay = (typeof days.value)[number];
 const dayDialog = useTemplateRef('dayDialog');
@@ -652,6 +658,7 @@ summary {
 .weekday,
 .more,
 .empty,
+.outside,
 .day-number,
 .release-playlist {
 	display: none;

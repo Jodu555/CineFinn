@@ -1,6 +1,6 @@
 type Includes = {
-    millis: boolean;
-    seconds: boolean;
+    millis?: boolean;
+    seconds?: boolean;
 };
 export function msToReadable(ms: number, includes: Includes = { millis: true, seconds: true }) {
 
@@ -10,7 +10,9 @@ export function msToReadable(ms: number, includes: Includes = { millis: true, se
         return '0m';
     }
 
-    const milliseconds = Math.floor((ms % 1000) / 100);
+    const absMs = Math.abs(Math.floor(ms));
+
+    const milliseconds = absMs % 1000;
     const seconds = Math.floor((ms / 1000) % 60);
     const minutes = Math.floor((ms / (1000 * 60)) % 60);
     const hours = Math.floor((ms / (1000 * 60 * 60)) % 24);
