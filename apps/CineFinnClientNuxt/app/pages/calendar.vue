@@ -844,6 +844,10 @@ dialog .release-status {
 			&.outside {
 				background: rgba(0, 0, 0, 0.24);
 				color: #626374;
+
+				.cover {
+					filter: brightness(0.5);
+				}
 			}
 			&.today {
 				background: rgba(var(--bs-primary-rgb), 0.11);
