@@ -39,7 +39,6 @@
 				</button>
 				<button type="button" class="control today-button" @click="goToToday">Today</button>
 				<button
-					v-if="authStore.loggedIn || availableLanguages.length"
 					type="button"
 					class="control ms-lg-auto d-xl-none"
 					:class="{ active: hasFilters }"
@@ -60,7 +59,7 @@
 						{{ lang }}
 					</label>
 				</div>
-				<div v-if="authStore.loggedIn && availableLanguages.length" class="vr mx-2 align-self-center d-none d-xl-block"></div>
+				<div v-if="availableLanguages.length" class="vr mx-2 align-self-center d-none d-xl-block"></div>
 				<details v-if="availablePlaylists.length" ref="playlists" class="position-relative" @keydown.esc="closePlaylists" @focusout="onPlaylistFocusOut">
 					<summary class="control" :class="{ active: !allPlaylistsSelected }">
 						<font-awesome-icon :icon="['fas', 'bookmark']" />
@@ -86,6 +85,15 @@
 				<button v-if="authStore.loggedIn" type="button" class="control" :aria-pressed="filterWatched" @click="filterWatched = !filterWatched">
 					<font-awesome-icon :icon="['fas', 'eye']" /> Watched only
 				</button>
+				<div class="btn-group" role="group" aria-label="Release status">
+					<button type="button" class="btn control" :aria-pressed="releaseFilter === 'both'" @click="releaseFilter = 'both'">Both</button>
+					<button type="button" class="btn control" :aria-pressed="releaseFilter === 'released'" @click="releaseFilter = 'released'">
+						<font-awesome-icon :icon="['fas', 'play']" class="release-status released" size="sm" /> Released
+					</button>
+					<button type="button" class="btn control" :aria-pressed="releaseFilter === 'unreleased'" @click="releaseFilter = 'unreleased'">
+						<font-awesome-icon :icon="['fas', 'clock']" class="release-status" size="sm" /> Unreleased
+					</button>
+				</div>
 			</div>
 		</div>
 
@@ -261,6 +269,7 @@ const desktop = useMediaQuery('(min-width: 992px)');
 const showMonthGrid = computed(() => !listView.value && (!mounted.value || desktop.value));
 const filtersOpen = ref(false);
 const selectedLanguages = ref([...availableLanguages.value]);
+const releaseFilter = ref<'both' | 'released' | 'unreleased'>('both');
 const filterWatched = ref(false);
 const selectedPlaylists = ref(availablePlaylists.value.map((playlist) => playlist.UUID));
 const includeUnlisted = ref(true);
@@ -291,11 +300,12 @@ const playlistButtonText = computed(() => {
 });
 
 const allLanguagesSelected = computed(() => selectedLanguages.value.length === availableLanguages.value.length);
-const hasFilters = computed(() => filterWatched.value || !allPlaylistsSelected.value || !allLanguagesSelected.value);
+const hasFilters = computed(() => releaseFilter.value !== 'both' || filterWatched.value || !allPlaylistsSelected.value || !allLanguagesSelected.value);
 
 function resetFilters() {
 	selectedLanguages.value = [...availableLanguages.value];
 	allPlaylistsSelected.value = true;
+	releaseFilter.value = 'both';
 	filterWatched.value = false;
 }
 
@@ -367,6 +377,8 @@ function dayEvents(releases: CalendarEvent[]) {
 	});
 
 	return events.filter((event) => {
+		if (releaseFilter.value === 'released' && !event.released) return false;
+		if (releaseFilter.value === 'unreleased' && event.released) return false;
 		if (filterWatched.value && !event.watched) return false;
 		if (!allLanguagesSelected.value && !event.languages.some((lang) => selectedLanguages.value.includes(lang))) return false;
 		if (allPlaylistsSelected.value) return true;
@@ -505,6 +517,10 @@ function hideBrokenCover(event: Event) {
 .language-filters .language {
 	border: 1px solid var(--line);
 	background: var(--surface);
+}
+
+.view-picker,
+.control {
 	border-radius: 0.55rem;
 }
 
