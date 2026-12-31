@@ -142,24 +142,33 @@
 
 				<component
 					v-for="(event, index) in day.events"
-					:is="showMonthGrid ? 'button' : event.watchLink ? NuxtLink : 'div'"
+					:is="showMonthGrid ? 'button' : 'div'"
 					:key="event.UUID"
 					class="release"
 					:class="{ 'd-lg-none': showMonthGrid && index >= dayPreviewLimit }"
-					v-bind="showMonthGrid ? { type: 'button', 'aria-haspopup': 'dialog', onClick: () => openDay(day) } : { to: event.watchLink }"
+					v-bind="showMonthGrid ? { type: 'button', 'aria-haspopup': 'dialog', onClick: () => openDay(day) } : {}"
 				>
 					<img v-if="!isCompact && event.image" class="cover" :src="event.image" loading="lazy" alt="" @error="hideBrokenCover" />
 					<span class="episode" :title="event.releaseLabel">
 						<span class="release-status" :class="{ released: event.released }" role="img" :aria-label="event.releaseLabel">
 							<font-awesome-icon :icon="['fas', event.released ? 'play' : 'clock']" />
 						</span>
-						{{ event.season_IDX === 0 ? `Movie ${event.episode_IDX}` : `S${event.season_IDX} E${event.episode_IDX}` }}
+						<NuxtLink
+							v-if="!showMonthGrid && event.watchLink"
+							:to="event.watchLink"
+							class="stretched-link text-reset text-decoration-none"
+							:aria-label="`Watch ${event.title}, ${event.label}`"
+						>
+							{{ event.shortLabel }}
+						</NuxtLink>
+						<template v-else>{{ event.shortLabel }}</template>
 					</span>
 					<span v-if="event.watched" class="watched" title="Watched">
 						<font-awesome-icon :icon="['fas', 'check']" />
 						<span class="visually-hidden">Watched</span>
 					</span>
-					<span class="release-title">{{ event.title }}</span>
+					<span v-if="showMonthGrid" class="release-title">{{ event.title }}</span>
+					<NuxtLink v-else class="release-title series-link" :to="event.seriesLink">{{ event.title }}</NuxtLink>
 					<span class="languages">
 						<span v-for="lang in event.languages" :key="lang" class="language" :data-lang="lang">{{ lang }}</span>
 					</span>
@@ -181,7 +190,9 @@
 				<article v-for="event in activeDay.events" :key="event.UUID" class="d-flex align-items-center gap-3">
 					<img v-if="event.image" :src="event.image" class="rounded-3" alt="" @error="hideBrokenCover" />
 					<div>
-						<h3 class="h6 fw-bold">{{ event.title }}</h3>
+						<h3 class="h6 fw-bold">
+							<NuxtLink class="series-link" :to="event.seriesLink">{{ event.title }}</NuxtLink>
+						</h3>
 						<div class="small mb-2">
 							<NuxtLink v-if="event.watchLink" :to="event.watchLink">{{ event.label }}</NuxtLink>
 							<span v-else>{{ event.label }}</span>
@@ -209,7 +220,6 @@
 import type { CalendarEvent, FrontendPlaylist, FrontendSeries } from '@cinefinn/types';
 import { errors } from '@cinefinn/types/shared';
 import { onClickOutside, useIntervalFn, useMediaQuery, useMounted } from '@vueuse/core';
-import { NuxtLink } from '#components';
 
 definePageMeta({ middleware: 'may-auth' });
 useSeoMeta({ title: 'Cinema | Release Calendar' });
@@ -353,16 +363,20 @@ function seriesCover(series?: FrontendSeries) {
 function dayEvents(releases: CalendarEvent[]) {
 	const events = releases.map((event) => {
 		const series = seriesById.value.get(event.serie_UUID);
+		const seriesLink = `/watch/${event.serie_UUID}`;
 		const memberships = playlistsBySeries.value.get(event.serie_UUID) ?? [];
 		const movie = event.season_IDX === 0;
+		const shortLabel = movie ? `Movie ${event.episode_IDX}` : `S${event.season_IDX} E${event.episode_IDX}`;
 		// The API omits watchable IDs for guests, so use the scheduled time for them.
 		const scheduledTimePassed = event.release_date <= now.value;
 		const released = Boolean(event.watchable_UUID) || (!authStore.loggedIn && scheduledTimePassed);
 		return {
 			...event,
 			title: series?.title ?? 'Unknown series',
+			seriesLink,
 			image: seriesCover(series),
-			label: movie ? `Movie ${event.episode_IDX}` : `Season ${event.season_IDX}, Episode ${event.episode_IDX}`,
+			shortLabel,
+			label: movie ? shortLabel : `Season ${event.season_IDX}, Episode ${event.episode_IDX}`,
 			languages: [...new Set(event.languages)],
 			memberships,
 			playlistNames: memberships.map((playlist) => playlist.name).join(', '),
@@ -370,7 +384,7 @@ function dayEvents(releases: CalendarEvent[]) {
 			releaseLabel: released ? 'Released' : scheduledTimePassed ? 'Awaiting release' : 'Upcoming',
 			watched: event.watched_percent > 90,
 			watchLink: event.watchable_UUID && {
-				path: `/watch/${event.serie_UUID}`,
+				path: seriesLink,
 				query: movie ? { movie: event.watchable_UUID } : { episode: event.watchable_UUID },
 			},
 		};
@@ -462,7 +476,7 @@ function hideBrokenCover(event: Event) {
 	}
 
 	button,
-	a.release,
+	.release:has(.stretched-link),
 	summary,
 	label {
 		cursor: pointer;
@@ -711,14 +725,14 @@ summary {
 	align-items: center;
 	gap: 0.35rem 0.85rem;
 	position: relative;
+	isolation: isolate;
 	width: 100%;
 	padding: 0.7rem;
 	border-radius: 0.65rem;
 	background: #191926;
 	color: white;
 	text-align: left;
-	text-decoration: none;
-	&:is(button, a):hover {
+	&:is(button, :has(.stretched-link)):hover {
 		background: #222235;
 	}
 }
@@ -740,6 +754,23 @@ summary {
 	overflow-wrap: anywhere;
 	font-weight: 650;
 	line-height: 1.3;
+}
+
+.series-link {
+	color: inherit;
+	text-decoration: none;
+	&:hover,
+	&:focus-visible {
+		color: #8ab4ff;
+		text-decoration: underline;
+		text-underline-offset: 0.18em;
+	}
+}
+
+/* Keep just the series name above the episode link that covers the row. */
+.release-title.series-link {
+	justify-self: start;
+	z-index: 2;
 }
 
 .languages {
@@ -915,7 +946,6 @@ dialog .release-status {
 			min-height: clamp(7.5rem, 8.6vw, 9rem);
 			padding: 2rem 0.6rem 0.6rem;
 			border-radius: 0.5rem;
-			isolation: isolate;
 			&:not(:only-of-type) {
 				min-height: clamp(6.25rem, 6vw, 7rem);
 			}
