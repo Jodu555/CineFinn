@@ -34,7 +34,25 @@ async function getWatchableByAugmentedCalendarEpisode(episode: AugmentedCalendar
             season_IDX: episode.season,
             episode_IDX: episode.episode,
             unique: true,
-        })
+        });
+        if (dbEpisode == null || dbEpisode == undefined) {
+            return null;
+        }
+
+        const watchableEntitys = await watchableEntitysTable.get({
+            watchable_UUID: dbEpisode.UUID,
+            serie_UUID: dbEpisode.serie_UUID,
+            unique: true,
+        });
+
+        const includesEveryLanguage = watchableEntitys.some((we) => {
+            episode.languages.every(l => we.lang.includes(l));
+        });
+
+        if (includesEveryLanguage == false) {
+            return null
+        }
+
         return dbEpisode;
     }
 }
